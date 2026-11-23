@@ -836,6 +836,15 @@ describe("dehances", () => {
         expect(Array.from(array)).toEqual(dehanced)
     })
 
+    test("Symbol.iterator sees items added during iteration", () => {
+        const seen = []
+        for (const value of array) {
+            seen.push(value)
+            if (seen.length === 1) array.push({ value: 4 })
+        }
+        expect(seen).toEqual([1, 2, 3, 4])
+    })
+
     test("toReversed", () => {
         expect(array.toReversed()).toEqual(dehanced.toReversed())
     })
