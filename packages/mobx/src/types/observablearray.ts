@@ -25,6 +25,10 @@ import {
     arrayFrom
 } from "../internal"
 
+function isArrayIndex(name: PropertyKey): boolean {
+    return typeof name === "string" && String(parseInt(name, 10)) === name
+}
+
 const SPLICE = "splice"
 export const UPDATE = "update"
 export const MAX_SPLICE_SIZE = 10000 // See e.g. https://github.com/mobxjs/mobx/issues/859
@@ -84,7 +88,7 @@ const arrayTraps = {
         if (name === "length") {
             return adm.getArrayLength_()
         }
-        if (typeof name === "string" && !isNaN(name as any)) {
+        if (isArrayIndex(name)) {
             return adm.get_(parseInt(name))
         }
         if (hasProp(arrayExtensions, name)) {
@@ -96,7 +100,7 @@ const arrayTraps = {
         const adm: ObservableArrayAdministration = target[$mobx]
         if (name === "length") {
             adm.setArrayLength_(value)
-        } else if (typeof name === "symbol" || isNaN(name)) {
+        } else if (!isArrayIndex(name)) {
             target[name] = value
         } else {
             // numeric string

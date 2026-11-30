@@ -90,6 +90,19 @@ test("test1", function () {
     expect(Object.keys(a)).toEqual(["0", "1", "2"])
 })
 
+test("non-index string keys are not array indices", () => {
+    const a = observable.array([1, 2])
+
+    expect(a["1.5"]).toBeUndefined()
+    expect(a["01"]).toBeUndefined()
+
+    a["1.5"] = 3
+
+    expect(a[1]).toBe(2)
+    expect(a.length).toBe(2)
+    expect(a["1.5"]).toBe(3)
+})
+
 test("cannot reverse or sort an array in a derivation", () => {
     const ar = observable([3, 2, 1])
     reaction(
