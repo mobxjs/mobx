@@ -904,3 +904,17 @@ test("accessing out of bound indices is supported", () => {
     expect(array.length).toBe(1002)
     expect(array[1001]).toBe("foo")
 })
+
+test("non-canonical numeric keys are plain properties", () => {
+    const array = observable([1, 2])
+
+    array["01"] = 9
+    array["1.5"] = 8
+    array["-1"] = 7
+
+    expect(array["01"]).toBe(9)
+    expect(array["1.5"]).toBe(8)
+    expect(array["-1"]).toBe(7)
+    expect(array[1]).toBe(2)
+    expect(array.length).toBe(2)
+})

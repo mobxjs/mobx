@@ -29,6 +29,13 @@ const SPLICE = "splice"
 export const UPDATE = "update"
 export const MAX_SPLICE_SIZE = 10000 // See e.g. https://github.com/mobxjs/mobx/issues/859
 
+function isArrayIndex(name: any): boolean {
+    if (typeof name !== "string" || !/^(0|[1-9]\d*)$/.test(name)) {
+        return false
+    }
+    return Number(name) <= 4294967294
+}
+
 export interface IObservableArray<T = any> extends Array<T> {
     spliceWithArray(index: number, deleteCount?: number, newItems?: T[]): T[]
     clear(): T[]
@@ -84,7 +91,7 @@ const arrayTraps = {
         if (name === "length") {
             return adm.getArrayLength_()
         }
-        if (typeof name === "string" && !isNaN(name as any)) {
+        if (isArrayIndex(name)) {
             return adm.get_(parseInt(name))
         }
         if (hasProp(arrayExtensions, name)) {
@@ -96,7 +103,7 @@ const arrayTraps = {
         const adm: ObservableArrayAdministration = target[$mobx]
         if (name === "length") {
             adm.setArrayLength_(value)
-        } else if (typeof name === "symbol" || isNaN(name)) {
+        } else if (!isArrayIndex(name)) {
             target[name] = value
         } else {
             // numeric string
