@@ -294,12 +294,14 @@ test("makeAutoObservable supports autoBind", async () => {
         }
     }
 
-    const t = new Test()
-    expect(isObservableObject(t)).toBe(true)
-    expect(isAction(t.action)).toBe(true)
-    expect(isFlow(t.flow)).toBe(true)
-    expect(t.action.call(undefined)).toBe(t)
-    expect(await t.flow.call(undefined)).toBe(t)
+    for (let i = 0; i < 2; i++) {
+        const t = new Test()
+        expect(isObservableObject(t)).toBe(true)
+        expect(isAction(t.action)).toBe(true)
+        expect(isFlow(t.flow)).toBe(true)
+        expect(t.action.call(undefined)).toBe(t)
+        expect(await t.flow.call(undefined)).toBe(t)
+    }
 })
 
 test("makeAutoObservable allows overrides", () => {
@@ -890,6 +892,55 @@ test("subclass - annotation - override", async () => {
     expect(await Parent.prototype["flowBound"]()).toBe("parent")
     expect(await Child.prototype["flowBound"]()).toBe("child of parent")
     expect(await child["flowBound"]()).toBe("child of parent")
+})
+
+test.each([
+    [true, true],
+    [true, false],
+    [false, true],
+    [false, false]
+])("subclass - inferred flow - autoBind: %s, parent first: %s", async (autoBind, parentFirst) => {
+    class Parent {
+        constructor() {
+            makeObservable(this, { flow: true }, { autoBind })
+        }
+        *flow() {
+            return this
+        }
+    }
+
+    class Child extends Parent {
+        constructor() {
+            super()
+            makeObservable(this, { flow: override })
+        }
+        *flow(): any {
+            return yield super.flow()
+        }
+    }
+
+    class Sibling extends Parent {
+        constructor() {
+            super()
+            makeObservable(this, { flow: override })
+        }
+        *flow(): any {
+            return yield super.flow()
+        }
+    }
+
+    if (parentFirst) {
+        new Parent()
+    }
+    for (const Type of [Child, Child, Sibling]) {
+        const instance = new Type()
+        expect(isFlow(instance.flow)).toBe(true)
+        expect(isFlow(Parent.prototype.flow)).toBe(true)
+        expect(isFlow(Type.prototype.flow)).toBe(true)
+        expect(instance.hasOwnProperty("flow")).toBe(autoBind)
+        expect(await instance.flow()).toBe(instance)
+        expect(await instance.flow.call(undefined)).toBe(autoBind ? instance : undefined)
+    }
 })
 
 test("subclass - cannot re-annotate", () => {

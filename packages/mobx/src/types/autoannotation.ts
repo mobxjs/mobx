@@ -12,6 +12,7 @@ import {
     autoAction,
     autoActionBound,
     isGenerator,
+    isFlow,
     MakeResult,
     isAction,
     CreateObservableOptions
@@ -75,7 +76,7 @@ function make_(
     }
     // function on proto -> autoAction/flow
     if (source !== adm.target_ && typeof descriptor.value === "function") {
-        if (isGenerator(descriptor.value)) {
+        if (isGenerator(descriptor.value) || isFlow(descriptor.value)) {
             const flowAnnotation = this.options_?.autoBind ? flowBound : flow
             return flowAnnotation.make_(adm, key, descriptor, source)
         }
