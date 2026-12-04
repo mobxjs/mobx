@@ -21,6 +21,7 @@ import {
     configure,
     flow,
     flowBound,
+    FlowCancellationError,
     override,
     ObservableSet,
     ObservableMap
@@ -940,6 +941,56 @@ test.each([
         expect(instance.hasOwnProperty("flow")).toBe(autoBind)
         expect(await instance.flow()).toBe(instance)
         expect(await instance.flow.call(undefined)).toBe(autoBind ? instance : undefined)
+    }
+})
+
+test.each([false, true])("subclass - pre-wrapped inferred flow - autoBind: %s", async autoBind => {
+    const events: string[] = []
+    class Parent {
+        constructor() {
+            makeObservable(this, { load: true }, { autoBind })
+        }
+        *load(blocked = false): any {
+            try {
+                yield blocked ? new Promise(() => {}) : Promise.resolve()
+                return this
+            } finally {
+                events.push("parent-finally")
+            }
+        }
+    }
+
+    class Child extends Parent {
+        constructor() {
+            super()
+            makeObservable(this, { load: override })
+        }
+        *load(blocked = false): any {
+            try {
+                return yield super.load(blocked)
+            } finally {
+                events.push("child-finally")
+            }
+        }
+    }
+
+    const wrapped = flow(Child.prototype.load)
+    Child.prototype.load = wrapped
+    for (let i = 0; i < 2; i++) {
+        const child = new Child()
+        expect((await child.load()) === child).toBe(true)
+        expect(isFlow(child.load)).toBe(true)
+        expect(isFlow(Parent.prototype.load)).toBe(true)
+        expect(Child.prototype.load).toBe(wrapped)
+        expect(child.hasOwnProperty("load")).toBe(autoBind)
+        const receiver = {}
+        expect(await child.load.call(receiver)).toBe(autoBind ? child : receiver)
+
+        events.length = 0
+        const pending = child.load(true)
+        pending.cancel()
+        await expect(pending).rejects.toBeInstanceOf(FlowCancellationError)
+        expect(events).toEqual(["parent-finally", "child-finally"])
     }
 })
 

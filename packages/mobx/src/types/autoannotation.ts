@@ -78,7 +78,9 @@ function make_(
     if (source !== adm.target_ && typeof descriptor.value === "function") {
         if (isGenerator(descriptor.value) || isFlow(descriptor.value)) {
             const flowAnnotation = this.options_?.autoBind ? flowBound : flow
-            return flowAnnotation.make_(adm, key, descriptor, source)
+            const result = flowAnnotation.make_(adm, key, descriptor, source)
+            // A manually wrapped flow does not imply that ancestors were annotated.
+            return result === MakeResult.Break ? MakeResult.Continue : result
         }
         const actionAnnotation = this.options_?.autoBind ? autoActionBound : autoAction
         return actionAnnotation.make_(adm, key, descriptor, source)
