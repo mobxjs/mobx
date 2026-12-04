@@ -994,6 +994,80 @@ test.each([false, true])("subclass - pre-wrapped inferred flow - autoBind: %s", 
     }
 })
 
+test.each([
+    [true, true, true],
+    [true, true, false],
+    [true, false, true],
+    [true, false, false],
+    [false, true, true],
+    [false, true, false],
+    [false, false, true],
+    [false, false, false]
+])(
+    "subclass - inferred flow over ordinary method - autoBind: %s, wrapped: %s, parent first: %s",
+    async (autoBind, wrapped, parentFirst) => {
+        const events: string[] = []
+        class Parent {
+            constructor() {
+                makeObservable(this, { load: true }, { autoBind })
+            }
+            load(blocked = false): any {
+                events.push("parent")
+                return blocked ? new Promise(() => {}) : Promise.resolve(this)
+            }
+        }
+
+        class Child extends Parent {
+            constructor() {
+                super()
+                makeObservable(this, { load: override })
+            }
+            *load(blocked = false): any {
+                events.push("child")
+                try {
+                    return yield super.load(blocked)
+                } finally {
+                    events.push("child-finally")
+                }
+            }
+        }
+
+        if (wrapped) {
+            Child.prototype.load = flow(Child.prototype.load)
+        }
+        if (parentFirst) {
+            new Parent()
+        }
+        for (let i = 0; i < 2; i++) {
+            events.length = 0
+            const child = new Child()
+            expect(isFlow(child.load)).toBe(true)
+            expect(child.hasOwnProperty("load")).toBe(autoBind)
+            const receiver = {}
+            const pending = child.load.call(receiver)
+            expect(typeof pending.cancel).toBe("function")
+            expect(await pending).toBe(autoBind ? child : receiver)
+            expect(events).toEqual(["child", "parent", "child-finally"])
+            if (autoBind) {
+                expect(Object.getOwnPropertyDescriptor(child, "load")).toMatchObject({
+                    configurable: false,
+                    writable: false
+                })
+            }
+
+            events.length = 0
+            const blocked = child.load(true)
+            blocked.cancel()
+            await expect(blocked).rejects.toBeInstanceOf(FlowCancellationError)
+            expect(events).toEqual(["child", "parent", "child-finally"])
+        }
+
+        const parent = new Parent()
+        expect(isAction(parent.load)).toBe(true)
+        expect(await parent.load()).toBe(parent)
+    }
+)
+
 test("subclass - cannot re-annotate", () => {
     class Parent {
         observable = 1
