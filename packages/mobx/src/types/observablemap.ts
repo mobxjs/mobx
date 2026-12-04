@@ -385,7 +385,7 @@ export class ObservableMap<K = any, V = any>
         // - respect ordering of replacement map
         // - allow interceptors to run and potentially prevent individual operations
         // - don't recreate observables that already exist in original map (so we don't destroy existing subscriptions)
-        // - don't _keysAtom.reportChanged if the keys of resulting map are indentical (order matters!)
+        // - don't _keysAtom.reportChanged if the keys of resulting map are identical (order matters!)
         // - note that result map may differ from replacement map due to the interceptors
         transaction(() => {
             // Convert to map so we can do quick key lookups

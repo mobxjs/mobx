@@ -121,7 +121,7 @@ function createDefinition(
                 wrappedFunc = wrapFunction(value, mixins)
             } else {
                 // when it is an instance of the prototype/a child prototype patch that particular case again separately
-                // since we need to store separate values depending on wether it is the actual instance, the prototype, etc
+                // since we need to store separate values depending on whether it is the actual instance, the prototype, etc
                 // e.g. the method for super might not be the same as the method for the prototype which might be not the same
                 // as the method for the instance
                 const newDefinition = createDefinition(this, methodName, enumerable, mixins, value)

@@ -24,7 +24,7 @@ export type IUNCHANGED = {}
 class MobXGlobals {
     /**
      * MobXGlobals version.
-     * MobX compatiblity with other versions loaded in memory as long as this version matches.
+     * MobX compatibility with other versions loaded in memory as long as this version matches.
      * It indicates that the global state still stores similar information
      *
      * N.B: this version is unrelated to the package version of MobX, and is only the version of the
