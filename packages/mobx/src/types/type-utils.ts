@@ -111,7 +111,7 @@ export function getDebugName(thing: any, property?: string): string {
 /**
  * Helper function for initializing observable structures, it applies:
  * 1. allowStateChanges so we don't violate enforceActions.
- * 2. untracked so we don't accidentaly subscribe to anything observable accessed during init in case the observable is created inside derivation.
+ * 2. untracked so we don't accidentally subscribe to anything observable accessed during init in case the observable is created inside derivation.
  * 3. batch to avoid state version updates
  */
 export function initObservable<T>(cb: () => T): T {

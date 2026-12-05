@@ -152,7 +152,7 @@ export class ObservableValue<T>
     }
 
     raw() {
-        // used by MST ot get undehanced value
+        // used by MST to get undehanced value
         return this.value_
     }
 

@@ -205,7 +205,7 @@ export function reportObserved(observable: IObservable): boolean {
 }
 
 // function invariantLOS(observable: IObservable, msg: string) {
-//     // it's expensive so better not run it in produciton. but temporarily helpful for testing
+//     // it's expensive so better not run it in production. but temporarily helpful for testing
 //     const min = getObservers(observable).reduce((a, b) => Math.min(a, b.dependenciesState), 2)
 //     if (min >= observable.lowestObserverState) return // <- the only assumption about `lowestObserverState`
 //     throw new Error(
@@ -219,10 +219,10 @@ export function reportObserved(observable: IObservable): boolean {
 // }
 
 /**
- * NOTE: current propagation mechanism will in case of self reruning autoruns behave unexpectedly
+ * NOTE: current propagation mechanism will in case of self rerunning autoruns behave unexpectedly
  * It will propagate changes to observers from previous run
  * It's hard or maybe impossible (with reasonable perf) to get it right with current approach
- * Hopefully self reruning autoruns aren't a feature people should depend on
+ * Hopefully self rerunning autoruns aren't a feature people should depend on
  * Also most basic use cases should be ok
  */
 
@@ -264,7 +264,7 @@ export function propagateChangeConfirmed(observable: IObservable) {
     // invariantLOS(observable, "confirmed end");
 }
 
-// Used by computed when its dependency changed, but we don't wan't to immediately recompute.
+// Used by computed when its dependency changed, but we don't want to immediately recompute.
 export function propagateMaybeChanged(observable: IObservable) {
     // invariantLOS(observable, "maybe start");
     if (observable.lowestObserverState_ !== IDerivationState_.UP_TO_DATE_) {

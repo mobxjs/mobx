@@ -123,7 +123,7 @@ export function makeClassComponentObserver(
         // `componentDidMount` can be called immediately after `componentWillUnmount` without calling `render` in between.
         // Happens with `<StrictMode>`see #3395.
         //
-        // If `componentDidMount` is called, it's guaranteed to run synchronously with render (similary to `useLayoutEffect`).
+        // If `componentDidMount` is called, it's guaranteed to run synchronously with render (similarly to `useLayoutEffect`).
         // Therefore we don't have to worry about external (observable) state being updated before mount (no state version checking).
         //
         // Things may change: "In the future, React will provide a feature that lets components preserve state between unmounts"
