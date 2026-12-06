@@ -236,7 +236,7 @@ test("observable5", function () {
     }
     // 20.12.2020 @urugator:
     // Since https://github.com/mobxjs/mobx/pull/2641
-    // the non-observable field won't become suddenly observable on assigment.
+    // the non-observable field won't become suddenly observable on assignment.
     // Firstly it doesn't make sense,
     // secondly it's inconsistent - it works like this only for proxies/object api.
     x.nonReactive = three
@@ -560,7 +560,7 @@ test("761 - deeply nested modifiers work", () => {
     expect(mobx.isObservableProp(a, "someKey")).toBe(true)
     expect(mobx.isObservable(a.someKey)).toBe(true)
     expect(mobx.isObservableProp(a.someKey, "someNestedKey")).toBe(true)
-    expect(mobx.isObservable(a.someKey.someNestedKey)).toBe(true) // Too bad: no deep merge with Object.assign! someKey object gets replaced in its entirity
+    expect(mobx.isObservable(a.someKey.someNestedKey)).toBe(true) // Too bad: no deep merge with Object.assign! someKey object gets replaced in its entirety
     expect(Array.isArray(a.someKey.someNestedKey)).toBe(true)
 })
 
