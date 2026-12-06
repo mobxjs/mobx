@@ -784,7 +784,7 @@ it("should keep original props types", () => {
     // this test has no `expect` calls as it verifies whether such component compiles or not
 })
 
-// describe("206 - @observer should produce usefull errors if it throws", () => {
+// describe("206 - @observer should produce useful errors if it throws", () => {
 //     const data = mobx.observable({ x: 1 })
 //     let renderCount = 0
 
