@@ -659,3 +659,34 @@ test("defineProperty notifies keys observers", () => {
     expect(obj.hasOwnProperty("foo")).toBe(false)
     expect(reactionCount).toBe(2)
 })
+
+test("set(array) does not subscribe the running derivation to the array", () => {
+    const arr = observable([1, 2, 3])
+    let runCount = 0
+    const dispose = autorun(() => {
+        runCount++
+        set(arr, 0, 5)
+        set(arr, 4, 6)
+    })
+    expect(runCount).toBe(1)
+    expect(arr.slice()).toEqual([5, 2, 3, undefined, 6])
+
+    arr[0] = 1
+    arr.push(7)
+
+    expect(runCount).toBe(1)
+    expect(arr.slice()).toEqual([1, 2, 3, undefined, 6, 7])
+    dispose()
+})
+
+test("set(array) does not warn with observableRequiresReaction", () => {
+    mobx.configure({ observableRequiresReaction: true })
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {})
+    const arr = observable([1, 2, 3])
+
+    set(arr, 1, 5)
+    set(arr, 3, 6)
+
+    expect(warn).not.toHaveBeenCalled()
+    expect(arr.slice()).toEqual([1, 5, 3, 6])
+})
