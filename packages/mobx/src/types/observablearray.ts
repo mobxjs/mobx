@@ -375,9 +375,9 @@ var arrayExtensions = {
         return adm.spliceWithArray_(0, adm.values_.length, newItems)
     },
 
-    // Used by JSON.stringify
-    toJSON(): any[] {
-        return this.slice()
+    toJSON(key?: string): any[] {
+        // JSON.stringify passes a key. Preserve the array for replacers that check its identity.
+        return typeof key === "string" ? this : this.slice()
     },
 
     /*
