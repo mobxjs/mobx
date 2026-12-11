@@ -295,6 +295,23 @@ test("serialize", function () {
     expect(a).toEqual(m.toJSON())
 })
 
+test("JSON serialization preserves observable array identity for replacers", () => {
+    const values = observable.array([1, 2, 3])
+    const replacer = jest.fn((key, value) => value)
+
+    expect(JSON.stringify(values, replacer)).toBe("[1,2,3]")
+    expect(replacer.mock.calls[0][1]).toBe(values)
+
+    replacer.mockClear()
+    expect(JSON.stringify([values], replacer)).toBe("[[1,2,3]]")
+    expect(replacer.mock.calls[1][0]).toBe("0")
+    expect(replacer.mock.calls[1][1]).toBe(values)
+
+    const snapshot = values.toJSON()
+    expect(snapshot).toEqual([1, 2, 3])
+    expect(mobx.isObservableArray(snapshot)).toBe(false)
+})
+
 test("array modification functions", function () {
     const ars = [[], [1, 2, 3]]
     const funcs = ["push", "pop", "shift", "unshift"]
