@@ -329,6 +329,23 @@ test("whenWithTimeout should clear the timer when disposed early", () => {
     }
 })
 
+test("whenWithTimeout should clear the timer when the effect throws", () => {
+    jest.useFakeTimers()
+    utils.supressConsole(() => {
+        mobx.configure({ disableErrorBoundaries: true })
+        try {
+            const effect = () => {
+                throw new Error("effect")
+            }
+            expect(() => mobx.when(() => true, effect, { timeout: 100 })).toThrow("effect")
+            expect(jest.getTimerCount()).toBe(0)
+        } finally {
+            mobx.configure({ disableErrorBoundaries: false })
+            jest.useRealTimers()
+        }
+    })
+})
+
 describe("when opts requiresObservable", () => {
     test("warn when no observable", () => {
         utils.consoleWarn(() => {
