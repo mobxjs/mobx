@@ -298,6 +298,37 @@ test("whenWithTimeout should dispose", done => {
     )
 })
 
+test("whenWithTimeout should clear the timer when disposed early", () => {
+    jest.useFakeTimers()
+    try {
+        const a = mobx.observable.box(1)
+        const ac = new AbortController()
+        const onError = jest.fn()
+
+        const d = mobx.when(
+            () => a.get() === 2,
+            () => {},
+            { timeout: 100, onError }
+        )
+        const p = mobx.when(() => a.get() === 2, { timeout: 100 })
+        p.catch(() => {})
+        mobx.when(
+            () => a.get() === 2,
+            () => {},
+            { timeout: 100, onError, signal: ac.signal }
+        )
+        expect(jest.getTimerCount()).toBe(3)
+
+        d()
+        p.cancel()
+        ac.abort()
+        expect(jest.getTimerCount()).toBe(0)
+        expect(onError).not.toHaveBeenCalled()
+    } finally {
+        jest.useRealTimers()
+    }
+})
+
 describe("when opts requiresObservable", () => {
     test("warn when no observable", () => {
         utils.consoleWarn(() => {
