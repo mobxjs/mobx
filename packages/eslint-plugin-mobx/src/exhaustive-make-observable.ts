@@ -44,6 +44,10 @@ function create(context) {
             const annotationProps = secondArg?.properties || []
             const nonAnnotatedMembers: any[] = []
             members.forEach(member => {
+                // Static blocks, index signatures and spread elements have no key
+                if (!member.key) return
+                // ES private members (#field) can't be annotated, not even with `false`
+                if (member.key.type === "PrivateIdentifier") return
                 if (member.static) return
                 if (member.kind === "constructor") return
                 if (member.decorators?.some(isMobxDecorator)) return

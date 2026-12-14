@@ -285,7 +285,115 @@ const invalid8 = {
     output: null
 }
 
+// Members without a plain key: ES private members can't be annotated,
+// and static blocks, index signatures and spreads have no key at all
+const validKeyless = [
+    `
+class C {
+  #count = 0
+  plain = 1
+
+  constructor() {
+    makeObservable(this, { plain: true })
+  }
+}
+`,
+    `
+class C {
+  #bump() {}
+  plain = 1
+
+  constructor() {
+    makeObservable(this, { plain: true })
+  }
+}
+`,
+    `
+class C {
+  static {}
+  plain = 1
+
+  constructor() {
+    makeObservable(this, { plain: true })
+  }
+}
+`,
+    `
+class C {
+  [key: string]: unknown
+  plain = 1
+
+  constructor() {
+    makeObservable(this, { plain: true })
+  }
+}
+`,
+    `makeObservable({ ...base, plain: 1 }, { plain: true })`
+].map(code => ({ code }))
+
+const invalidPrivate = {
+    code: `
+class C {
+  #count = 0
+  #bump() {}
+  other = 1
+  total = 2
+
+  constructor() {
+    makeObservable(this, { total: true })
+  }
+}
+`,
+    errors: [{ messageId: "missingAnnotation", data: { keyList: "`other`" } }],
+    output: `
+class C {
+  #count = 0
+  #bump() {}
+  other = 1
+  total = 2
+
+  constructor() {
+    makeObservable(this, { other: true,  total: true })
+  }
+}
+`
+}
+
+// TypeScript private members can be annotated (or excluded with `false`), so they are still reported
+const invalidTsPrivate = {
+    code: `
+class C {
+  private count = 0
+
+  constructor() {
+    makeObservable(this, {})
+  }
+}
+`,
+    errors: [{ messageId: "missingAnnotation", data: { keyList: "`count`" } }],
+    output: `
+class C {
+  private count = 0
+
+  constructor() {
+    makeObservable(this, { count: true, })
+  }
+}
+`
+}
+
 tester.run("exhaustive-make-observable", rule, {
-    valid: [...valid1, valid2, valid3],
-    invalid: [invalid1, invalid2, invalid3, invalid4, invalid5, invalid6, invalid7, invalid8]
+    valid: [...valid1, valid2, valid3, ...validKeyless],
+    invalid: [
+        invalid1,
+        invalid2,
+        invalid3,
+        invalid4,
+        invalid5,
+        invalid6,
+        invalid7,
+        invalid8,
+        invalidPrivate,
+        invalidTsPrivate
+    ]
 })
