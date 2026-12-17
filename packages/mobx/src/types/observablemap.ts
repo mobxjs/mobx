@@ -492,10 +492,9 @@ function convertToMap(dataStructure: any): Map<any, any> {
     } else if (isArray(dataStructure)) {
         return new Map(dataStructure)
     } else if (isPlainObject(dataStructure)) {
+        // Same keys as `merge`, so enumerable symbol keys are kept too
         const map = new Map()
-        for (const key in dataStructure) {
-            map.set(key, dataStructure[key])
-        }
+        getPlainObjectKeys(dataStructure).forEach(key => map.set(key, dataStructure[key]))
         return map
     } else {
         return die(21, dataStructure)
