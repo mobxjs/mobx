@@ -1,5 +1,11 @@
 # mobx
 
+## 7.1.9
+
+### Patch Changes
+
+-   [`4df4257aede1ddb5bb4cf91ae99bb6319c2dd478`](https://github.com/mobxjs/mobx/commit/4df4257aede1ddb5bb4cf91ae99bb6319c2dd478) [#4808](https://github.com/mobxjs/mobx/pull/4808) Thanks [@kubk](https://github.com/kubk)! - Renaming a member or finding its references in an editor now includes its key in the `makeObservable` / `makeAutoObservable` annotations object.
+
 ## 7.1.8
 
 ### Patch Changes
