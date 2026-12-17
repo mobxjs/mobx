@@ -478,6 +478,11 @@ addArrayExtension("toLocaleString", simpleFunc)
 addArrayExtension("toSorted", simpleFunc)
 addArrayExtension("toSpliced", simpleFunc)
 addArrayExtension("with", simpleFunc)
+// iterators (for...of, spread, Array.from, destructuring)
+addArrayExtension("entries", iteratorFunc)
+addArrayExtension("keys", iteratorFunc)
+addArrayExtension("values", iteratorFunc)
+addArrayExtension(Symbol.iterator, iteratorFunc)
 // map
 addArrayExtension("every", mapLikeFunc)
 addArrayExtension("filter", mapLikeFunc)
@@ -497,6 +502,20 @@ addArrayExtension("reduceRight", reduceLikeFunc)
 function addArrayExtension(funcName, funcFactory) {
     if (typeof Array.prototype[funcName] === "function") {
         arrayExtensions[funcName] = funcFactory(funcName)
+    }
+}
+
+// Iterate the backing array, which stays live. With a dehancer, keep the native iterator
+// on the proxy, so each item is dehanced when it is reached, as before.
+function iteratorFunc(funcName) {
+    const nativeIterator = Array.prototype[funcName]
+    return function () {
+        const adm: ObservableArrayAdministration = this[$mobx]
+        if (adm.dehancer !== undefined) {
+            return nativeIterator.apply(this, arguments)
+        }
+        adm.atom_.reportObserved()
+        return adm.values_[funcName]()
     }
 }
 
