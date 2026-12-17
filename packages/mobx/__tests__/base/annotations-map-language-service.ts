@@ -65,16 +65,26 @@ export { Store, Auto }
             .map(d => ts.flattenDiagnosticMessageText(d.messageText, "\n"))
     ).toEqual([])
 
-    const renamedAnnotations = (declaration: string) =>
-        (service.findRenameLocations(fileName, source.indexOf(declaration), false, false) ?? [])
+    const annotationKeys = (locations: readonly { textSpan: ts.TextSpan }[] | undefined) =>
+        (locations ?? [])
             .map(
                 l =>
                     /^\w+: (observable|computed|action)\b/.exec(source.slice(l.textSpan.start))?.[0]
             )
             .filter(Boolean)
 
-    expect(renamedAnnotations("value = 1")).toEqual(["value: observable"])
-    expect(renamedAnnotations("double()")).toEqual(["double: computed"])
-    expect(renamedAnnotations("inc()")).toEqual(["inc: action"])
-    expect(renamedAnnotations("count = 0")).toEqual(["count: observable"])
+    for (const [declaration, annotation] of [
+        ["value = 1", "value: observable"],
+        ["double()", "double: computed"],
+        ["inc()", "inc: action"],
+        ["count = 0", "count: observable"]
+    ]) {
+        const position = source.indexOf(declaration)
+        expect(
+            annotationKeys(service.findRenameLocations(fileName, position, false, false))
+        ).toEqual([annotation])
+        expect(annotationKeys(service.getReferencesAtPosition(fileName, position))).toEqual([
+            annotation
+        ])
+    }
 }, 60_000)

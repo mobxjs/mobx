@@ -31,7 +31,7 @@ export type AnnotationMapEntry =
 // AdditionalFields can be used to declare additional keys that can be used, for example to be able to
 // declare annotations for private/ protected members, see #2339
 export type AnnotationsMap<T, AdditionalFields extends PropertyKey> = {
-    [P in keyof T as Exclude<P, "toString">]?: AnnotationMapEntry
+    -readonly [P in keyof T as Exclude<P, "toString">]?: AnnotationMapEntry
 } & Record<AdditionalFields, AnnotationMapEntry>
 
 export function isAnnotation(thing: any) {
