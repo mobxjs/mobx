@@ -109,11 +109,14 @@ export function set(obj: any, key: any, value?: any): void {
             die(42, key)
         }
         startBatch()
-        if (key >= obj.length) {
-            obj.length = key + 1
+        try {
+            if (key >= obj.length) {
+                obj.length = key + 1
+            }
+            obj[key] = value
+        } finally {
+            endBatch()
         }
-        obj[key] = value
-        endBatch()
     } else {
         die(8)
     }
