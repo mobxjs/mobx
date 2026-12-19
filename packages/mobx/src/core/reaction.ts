@@ -182,17 +182,31 @@ export class Reaction implements IDerivation, IReactionPublic {
             // disposed during last run. Clean up everything that was bound after the dispose call.
             clearObserving(this)
         }
+        let hasError = false
+        let error: unknown
         try {
             if (isCaughtException(result)) {
                 this.reportExceptionInDerivation_(result.cause)
             }
-        } finally {
-            if (__DEV__ && notify) {
-                spyReportEnd({
-                    time: Date.now() - startTime
-                })
-            }
+        } catch (e) {
+            hasError = true
+            error = e
+        }
+        if (__DEV__ && notify) {
+            spyReportEnd({
+                time: Date.now() - startTime
+            })
+        }
+        try {
             endBatch()
+        } catch (e) {
+            // a reaction run by endBatch threw, keep the earlier error if there is one
+            if (!hasError) {
+                throw e
+            }
+        }
+        if (hasError) {
+            throw error
         }
     }
 

@@ -148,14 +148,18 @@ export function _endAction(runInfo: IActionRunInfo) {
         allowStateChangesEnd(runInfo.prevAllowStateChanges_)
         allowStateReadsEnd(runInfo.prevAllowStateReads_)
     }
-    endBatch()
-    if (runInfo.runAsAction_) {
-        untrackedEnd(runInfo.prevDerivation_)
+    try {
+        endBatch()
+    } finally {
+        // a reaction's error handler can throw from endBatch
+        if (runInfo.runAsAction_) {
+            untrackedEnd(runInfo.prevDerivation_)
+        }
+        if (__DEV__ && runInfo.notifySpy_) {
+            spyReportEnd({ time: Date.now() - runInfo.startTime_ })
+        }
+        globalState.suppressReactionErrors = false
     }
-    if (__DEV__ && runInfo.notifySpy_) {
-        spyReportEnd({ time: Date.now() - runInfo.startTime_ })
-    }
-    globalState.suppressReactionErrors = false
 }
 
 export function allowStateChanges<T>(allowStateChanges: boolean, func: () => T): T {

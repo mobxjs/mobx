@@ -757,6 +757,46 @@ test("a throwing onError handler doesn't stop other reactions", () => {
     d3()
 })
 
+test("a delayed autorun whose onError throws keeps the first error", () => {
+    jest.useFakeTimers()
+    try {
+        const a = mobx.observable.box(1)
+        const b = mobx.observable.box(1)
+        const d1 = mobx.autorun(
+            () => {
+                if (b.get() === 2) throw new Error("second")
+            },
+            {
+                onError(e) {
+                    throw e
+                }
+            }
+        )
+        const d2 = mobx.autorun(
+            () => {
+                if (a.get() === 2) throw new Error("first")
+            },
+            {
+                delay: 1,
+                onError(e) {
+                    b.set(2)
+                    throw e
+                }
+            }
+        )
+        jest.runAllTimers()
+
+        a.set(2)
+        expect(() => jest.runAllTimers()).toThrow("first")
+        checkGlobalState()
+
+        d1()
+        d2()
+    } finally {
+        jest.useRealTimers()
+    }
+})
+
 test("global error handling will be skipped when using disableErrorBoundaries - 1", () => {
     utils.supressConsole(() => {
         mobx.configure({ disableErrorBoundaries: true })
@@ -805,4 +845,37 @@ test("error in effect of when is properly cleaned up", () => {
     })
 
     checkGlobalState()
+})
+
+test("an action ends cleanly when a reaction's onError throws", () => {
+    const events = []
+    const stop = mobx.spy(e => {
+        if (e.spyReportStart) events.push("start")
+        if (e.spyReportEnd) events.push("end")
+    })
+    const a = mobx.observable.box(1)
+    const d = mobx.autorun(
+        () => {
+            if (a.get() === 2) throw new Error("reaction")
+        },
+        {
+            onError(e) {
+                throw e
+            }
+        }
+    )
+    events.length = 0
+
+    expect(() =>
+        mobx.runInAction(() => {
+            a.set(2)
+            throw new Error("action")
+        })
+    ).toThrow()
+    stop()
+    checkGlobalState()
+    expect(mobx._getGlobalState().suppressReactionErrors).toBe(false)
+    expect(events.filter(e => e === "end").length).toBe(events.filter(e => e === "start").length)
+
+    d()
 })
