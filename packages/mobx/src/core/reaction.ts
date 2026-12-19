@@ -131,24 +131,28 @@ export class Reaction implements IDerivation, IReactionPublic {
             this.isScheduled = false
             const prev = globalState.trackingContext
             globalState.trackingContext = this
-            if (shouldCompute(this)) {
-                this.isTrackPending = true
+            try {
+                if (shouldCompute(this)) {
+                    this.isTrackPending = true
 
-                try {
-                    this.onInvalidate_()
-                    if (__DEV__ && this.isTrackPending && isSpyEnabled()) {
-                        // onInvalidate didn't trigger track right away..
-                        spyReport({
-                            name: this.name_,
-                            type: "scheduled-reaction"
-                        })
+                    try {
+                        this.onInvalidate_()
+                        if (__DEV__ && this.isTrackPending && isSpyEnabled()) {
+                            // onInvalidate didn't trigger track right away..
+                            spyReport({
+                                name: this.name_,
+                                type: "scheduled-reaction"
+                            })
+                        }
+                    } catch (e) {
+                        this.reportExceptionInDerivation_(e)
                     }
-                } catch (e) {
-                    this.reportExceptionInDerivation_(e)
                 }
+            } finally {
+                // the error handler can throw, don't leave the batch open
+                globalState.trackingContext = prev
+                endBatch()
             }
-            globalState.trackingContext = prev
-            endBatch()
         }
     }
 
@@ -178,15 +182,18 @@ export class Reaction implements IDerivation, IReactionPublic {
             // disposed during last run. Clean up everything that was bound after the dispose call.
             clearObserving(this)
         }
-        if (isCaughtException(result)) {
-            this.reportExceptionInDerivation_(result.cause)
+        try {
+            if (isCaughtException(result)) {
+                this.reportExceptionInDerivation_(result.cause)
+            }
+        } finally {
+            if (__DEV__ && notify) {
+                spyReportEnd({
+                    time: Date.now() - startTime
+                })
+            }
+            endBatch()
         }
-        if (__DEV__ && notify) {
-            spyReportEnd({
-                time: Date.now() - startTime
-            })
-        }
-        endBatch()
     }
 
     reportExceptionInDerivation_(error: any) {
@@ -287,6 +294,8 @@ function runReactionsHelper() {
     globalState.isRunningReactions = true
     const allReactions = globalState.pendingReactions
     let iterations = 0
+    let hasError = false
+    let error: unknown
 
     // While running reactions, new reactions might be triggered.
     // Hence we work with two variables and check whether
@@ -303,10 +312,21 @@ function runReactionsHelper() {
         }
         let remainingReactions = allReactions.splice(0)
         for (let i = 0, l = remainingReactions.length; i < l; i++) {
-            remainingReactions[i].runReaction_()
+            try {
+                remainingReactions[i].runReaction_()
+            } catch (e) {
+                // An error handler threw. Run the other reactions anyway and rethrow afterwards
+                if (!hasError) {
+                    hasError = true
+                    error = e
+                }
+            }
         }
     }
     globalState.isRunningReactions = false
+    if (hasError) {
+        throw error
+    }
 }
 
 export const isReaction = createInstanceofPredicate("Reaction", Reaction)

@@ -719,6 +719,44 @@ test("it should be possible to handle global errors in reactions - 2 - #1480", (
     })
 })
 
+test("a throwing onError handler doesn't stop other reactions", () => {
+    const a = mobx.observable.box(1)
+    const b = mobx.observable.box(1)
+    const values = []
+    const d1 = mobx.autorun(() => values.push(b.get()))
+    const d2 = mobx.autorun(
+        () => {
+            if (a.get() === 2) throw new Error("autorun")
+        },
+        {
+            onError(e) {
+                throw e
+            }
+        }
+    )
+    const d3 = mobx.reaction(
+        () => a.get(),
+        () => {
+            throw new Error("reaction")
+        },
+        {
+            onError(e) {
+                throw e
+            }
+        }
+    )
+
+    expect(() => a.set(2)).toThrow("autorun")
+    checkGlobalState()
+
+    b.set(2)
+    expect(values).toEqual([1, 2])
+
+    d1()
+    d2()
+    d3()
+})
+
 test("global error handling will be skipped when using disableErrorBoundaries - 1", () => {
     utils.supressConsole(() => {
         mobx.configure({ disableErrorBoundaries: true })
