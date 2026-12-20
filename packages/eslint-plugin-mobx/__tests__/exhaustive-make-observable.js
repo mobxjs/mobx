@@ -359,6 +359,46 @@ class C {
 `
 }
 
+// Quoted and computed literal keys name the same member as a bare identifier
+const validQuotedKeys = [
+    `
+class C {
+  count = 0
+  'label' = ""
+  get total() {}
+
+  constructor() {
+    makeObservable(this, { "count": true, label: true, ["total"]: true })
+  }
+}
+`,
+    `makeObservable({ "count": 0, 1: "one" }, { count: true, "1": true })`
+].map(code => ({ code }))
+
+const invalidQuotedKey = {
+    code: `
+class C {
+  count = 0
+  'my-label' = ""
+
+  constructor() {
+    makeObservable(this, { "count": true })
+  }
+}
+`,
+    errors: [{ messageId: "missingAnnotation", data: { keyList: "`'my-label'`" } }],
+    output: `
+class C {
+  count = 0
+  'my-label' = ""
+
+  constructor() {
+    makeObservable(this, { 'my-label': true,  "count": true })
+  }
+}
+`
+}
+
 // TypeScript private members can be annotated (or excluded with `false`), so they are still reported
 const invalidTsPrivate = {
     code: `
@@ -383,7 +423,7 @@ class C {
 }
 
 tester.run("exhaustive-make-observable", rule, {
-    valid: [...valid1, valid2, valid3, ...validKeyless],
+    valid: [...valid1, valid2, valid3, ...validKeyless, ...validQuotedKeys],
     invalid: [
         invalid1,
         invalid2,
@@ -394,6 +434,7 @@ tester.run("exhaustive-make-observable", rule, {
         invalid7,
         invalid8,
         invalidPrivate,
-        invalidTsPrivate
+        invalidTsPrivate,
+        invalidQuotedKey
     ]
 })

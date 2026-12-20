@@ -14,6 +14,14 @@ function create(context) {
         return field.computed ? `[${key}]` : key
     }
 
+    // The property name MobX sees at runtime: `foo`, `"foo"` and `["foo"]` are the same key
+    function fieldToName(field) {
+        const { key } = field
+        if (key.type === "Literal") return String(key.value)
+        if (key.type === "Identifier" && !field.computed) return key.name
+        return fieldToKey(field)
+    }
+
     return {
         'CallExpression[callee.name="makeObservable"]': makeObservable => {
             // Only interested about makeObservable(this, ...) in constructor or makeObservable({}, ...)
@@ -51,7 +59,11 @@ function create(context) {
                 if (member.static) return
                 if (member.kind === "constructor") return
                 if (member.decorators?.some(isMobxDecorator)) return
-                if (!annotationProps.some(prop => fieldToKey(prop) === fieldToKey(member))) {
+                if (
+                    !annotationProps.some(
+                        prop => prop.key && fieldToName(prop) === fieldToName(member)
+                    )
+                ) {
                     nonAnnotatedMembers.push(member)
                 }
             })
