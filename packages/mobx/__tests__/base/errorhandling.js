@@ -797,6 +797,34 @@ test("a delayed autorun whose onError throws keeps the first error", () => {
     }
 })
 
+test("an onError handler that throws keeps the first error when unobserving throws", () => {
+    const a = mobx.observable.box(1)
+    const b = mobx.observable.box(1)
+    mobx.onBecomeUnobserved(b, () => {
+        throw new Error("second")
+    })
+    const d2 = mobx.autorun(() => b.get())
+    const d1 = mobx.autorun(
+        () => {
+            if (a.get() === 2) throw new Error("first")
+        },
+        {
+            onError(e) {
+                d2()
+                throw e
+            }
+        }
+    )
+
+    expect(() => a.set(2)).toThrow("first")
+    expect(mobx._getGlobalState().inBatch).toBe(0)
+    // the throwing listener leaves its entry in the pending list until the next batch ends
+    mobx.transaction(() => {})
+    checkGlobalState()
+
+    d1()
+})
+
 test("global error handling will be skipped when using disableErrorBoundaries - 1", () => {
     utils.supressConsole(() => {
         mobx.configure({ disableErrorBoundaries: true })

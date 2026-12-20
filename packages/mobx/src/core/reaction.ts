@@ -131,6 +131,8 @@ export class Reaction implements IDerivation, IReactionPublic {
             this.isScheduled = false
             const prev = globalState.trackingContext
             globalState.trackingContext = this
+            let hasError = false
+            let error: unknown
             try {
                 if (shouldCompute(this)) {
                     this.isTrackPending = true
@@ -148,10 +150,22 @@ export class Reaction implements IDerivation, IReactionPublic {
                         this.reportExceptionInDerivation_(e)
                     }
                 }
-            } finally {
-                // the error handler can throw, don't leave the batch open
-                globalState.trackingContext = prev
+            } catch (e) {
+                // the error handler threw, still close the batch below
+                hasError = true
+                error = e
+            }
+            globalState.trackingContext = prev
+            try {
                 endBatch()
+            } catch (e) {
+                // keep the earlier error if there is one
+                if (!hasError) {
+                    throw e
+                }
+            }
+            if (hasError) {
+                throw error
             }
         }
     }
