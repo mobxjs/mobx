@@ -825,6 +825,49 @@ test("an onError handler that throws keeps the first error when unobserving thro
     d1()
 })
 
+test("an onError handler that throws runs once and its error is rethrown as is", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    const d = mobx.autorun(
+        () => {
+            if (a.get() === 2) throw new Error("body")
+        },
+        {
+            onError(e) {
+                calls.push(e.message)
+                throw new Error(`handled ${e.message}`)
+            }
+        }
+    )
+
+    expect(() => a.set(2)).toThrow(new Error("handled body"))
+    expect(calls).toEqual(["body"])
+    checkGlobalState()
+
+    d()
+})
+
+test("a throwing global reaction error handler runs once per error", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    const disposeHandler = mobx.onReactionError(e => {
+        calls.push(e.message)
+        throw new Error(`global ${e.message}`)
+    })
+    const d = mobx.autorun(() => {
+        if (a.get() === 2) throw new Error("body")
+    })
+
+    utils.supressConsole(() => {
+        expect(() => a.set(2)).toThrow(new Error("global body"))
+    })
+    expect(calls).toEqual(["body"])
+    checkGlobalState()
+
+    disposeHandler()
+    d()
+})
+
 test("global error handling will be skipped when using disableErrorBoundaries - 1", () => {
     utils.supressConsole(() => {
         mobx.configure({ disableErrorBoundaries: true })
