@@ -1,6 +1,7 @@
 import {
     $mobx,
     isObservable,
+    isObservableObject,
     isObservableArray,
     isObservableValue,
     isObservableMap,
@@ -63,38 +64,45 @@ function toJSHelper(source, __alreadySeen: Map<any, any>) {
                 res[key] = toJSHelper(source[key], __alreadySeen)
             }
         })
-        copyObservableAccessors(source, res, __alreadySeen)
+        getObservableAccessorKeys(source).forEach((key: any) => {
+            res[key] = toJSHelper(source[key], __alreadySeen)
+        })
         return res
     }
 }
 
 /**
- * Copies `@observable accessor` fields, which are defined on the prototype, so they are neither own nor enumerable.
+ * Returns the keys of `@observable accessor` fields, which are defined on the prototype, so they are neither own nor enumerable.
  * Their values live in the administration: in `values_` once read, and in `lazyObservableKeys_` until then.
  * Computed values and private accessors are left out.
- * Kept here instead of on the administration, so it is tree shaken away when `toJS` is not used.
+ * Kept here instead of on the administration, so it is tree shaken away when `toJS` and `compareStructural` are not used.
  */
-function copyObservableAccessors(source, res, __alreadySeen: Map<any, any>) {
+export function getObservableAccessorKeys(source): PropertyKey[] {
+    const keys: PropertyKey[] = []
+    if (!isObservableObject(source)) {
+        return keys
+    }
     const adm: ObservableObjectAdministration = source[$mobx]
     if (adm.lazyObservableKeys_ === undefined) {
         // No `@observable accessor` field ever registered (it becomes `null`, not `undefined`, once all were read)
-        return
+        return keys
     }
     const target = adm.target_
-    // Own keys were already copied by `toJSHelper`, and `in` leaves out private `#field` keys
+    // Callers read own keys themselves, and `in` leaves out private `#field` keys
     for (const [key, value] of adm.values_) {
         if (!hasProp(target, key) && !(value instanceof ComputedValue) && key in target) {
-            res[key] = toJSHelper(source[key], __alreadySeen)
+            keys.push(key)
         }
     }
     // Fields that were never read have no entry in `values_` yet, reading them creates it
     if (adm.lazyObservableKeys_) {
         for (const key of adm.lazyObservableKeys_.keys()) {
             if (!adm.values_.has(key) && !hasProp(target, key) && key in target) {
-                res[key] = toJSHelper(source[key], __alreadySeen)
+                keys.push(key)
             }
         }
     }
+    return keys
 }
 
 /**
