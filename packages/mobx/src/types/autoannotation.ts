@@ -12,6 +12,8 @@ import {
     autoAction,
     autoActionBound,
     isGenerator,
+    isFlow,
+    hasProp,
     MakeResult,
     isAction,
     CreateObservableOptions
@@ -75,11 +77,16 @@ function make_(
     }
     // function on proto -> autoAction/flow
     if (source !== adm.target_ && typeof descriptor.value === "function") {
-        if (isGenerator(descriptor.value)) {
+        if (isGenerator(descriptor.value) || isFlow(descriptor.value)) {
             const flowAnnotation = this.options_?.autoBind ? flowBound : flow
-            return flowAnnotation.make_(adm, key, descriptor, source)
+            const result = flowAnnotation.make_(adm, key, descriptor, source)
+            // A manually wrapped flow does not imply that ancestors were annotated.
+            return result === MakeResult.Break ? MakeResult.Continue : result
         }
-        const actionAnnotation = this.options_?.autoBind ? autoActionBound : autoAction
+        // An ancestor action must not replace an already bound subclass flow.
+        const bind =
+            this.options_?.autoBind && !(hasProp(adm.target_, key) && isFlow(adm.target_[key]))
+        const actionAnnotation = bind ? autoActionBound : autoAction
         return actionAnnotation.make_(adm, key, descriptor, source)
     }
     // other -> observable

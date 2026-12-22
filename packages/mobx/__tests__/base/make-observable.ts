@@ -21,6 +21,7 @@ import {
     configure,
     flow,
     flowBound,
+    FlowCancellationError,
     override,
     ObservableSet,
     ObservableMap
@@ -294,12 +295,14 @@ test("makeAutoObservable supports autoBind", async () => {
         }
     }
 
-    const t = new Test()
-    expect(isObservableObject(t)).toBe(true)
-    expect(isAction(t.action)).toBe(true)
-    expect(isFlow(t.flow)).toBe(true)
-    expect(t.action.call(undefined)).toBe(t)
-    expect(await t.flow.call(undefined)).toBe(t)
+    for (let i = 0; i < 2; i++) {
+        const t = new Test()
+        expect(isObservableObject(t)).toBe(true)
+        expect(isAction(t.action)).toBe(true)
+        expect(isFlow(t.flow)).toBe(true)
+        expect(t.action.call(undefined)).toBe(t)
+        expect(await t.flow.call(undefined)).toBe(t)
+    }
 })
 
 test("makeAutoObservable allows overrides", () => {
@@ -891,6 +894,179 @@ test("subclass - annotation - override", async () => {
     expect(await Child.prototype["flowBound"]()).toBe("child of parent")
     expect(await child["flowBound"]()).toBe("child of parent")
 })
+
+test.each([
+    [true, true],
+    [true, false],
+    [false, true],
+    [false, false]
+])("subclass - inferred flow - autoBind: %s, parent first: %s", async (autoBind, parentFirst) => {
+    class Parent {
+        constructor() {
+            makeObservable(this, { flow: true }, { autoBind })
+        }
+        *flow() {
+            return this
+        }
+    }
+
+    class Child extends Parent {
+        constructor() {
+            super()
+            makeObservable(this, { flow: override })
+        }
+        *flow(): any {
+            return yield super.flow()
+        }
+    }
+
+    class Sibling extends Parent {
+        constructor() {
+            super()
+            makeObservable(this, { flow: override })
+        }
+        *flow(): any {
+            return yield super.flow()
+        }
+    }
+
+    if (parentFirst) {
+        new Parent()
+    }
+    for (const Type of [Child, Child, Sibling]) {
+        const instance = new Type()
+        expect(isFlow(instance.flow)).toBe(true)
+        expect(isFlow(Parent.prototype.flow)).toBe(true)
+        expect(isFlow(Type.prototype.flow)).toBe(true)
+        expect(instance.hasOwnProperty("flow")).toBe(autoBind)
+        expect(await instance.flow()).toBe(instance)
+        expect(await instance.flow.call(undefined)).toBe(autoBind ? instance : undefined)
+    }
+})
+
+test.each([false, true])("subclass - pre-wrapped inferred flow - autoBind: %s", async autoBind => {
+    const events: string[] = []
+    class Parent {
+        constructor() {
+            makeObservable(this, { load: true }, { autoBind })
+        }
+        *load(blocked = false): any {
+            try {
+                yield blocked ? new Promise(() => {}) : Promise.resolve()
+                return this
+            } finally {
+                events.push("parent-finally")
+            }
+        }
+    }
+
+    class Child extends Parent {
+        constructor() {
+            super()
+            makeObservable(this, { load: override })
+        }
+        *load(blocked = false): any {
+            try {
+                return yield super.load(blocked)
+            } finally {
+                events.push("child-finally")
+            }
+        }
+    }
+
+    const wrapped = flow(Child.prototype.load)
+    Child.prototype.load = wrapped
+    for (let i = 0; i < 2; i++) {
+        const child = new Child()
+        expect((await child.load()) === child).toBe(true)
+        expect(isFlow(child.load)).toBe(true)
+        expect(isFlow(Parent.prototype.load)).toBe(true)
+        expect(Child.prototype.load).toBe(wrapped)
+        expect(child.hasOwnProperty("load")).toBe(autoBind)
+        const receiver = {}
+        expect(await child.load.call(receiver)).toBe(autoBind ? child : receiver)
+
+        events.length = 0
+        const pending = child.load(true)
+        pending.cancel()
+        await expect(pending).rejects.toBeInstanceOf(FlowCancellationError)
+        expect(events).toEqual(["parent-finally", "child-finally"])
+    }
+})
+
+test.each([
+    [true, true, true],
+    [true, true, false],
+    [true, false, true],
+    [true, false, false],
+    [false, true, true],
+    [false, true, false],
+    [false, false, true],
+    [false, false, false]
+])(
+    "subclass - inferred flow over ordinary method - autoBind: %s, wrapped: %s, parent first: %s",
+    async (autoBind, wrapped, parentFirst) => {
+        const events: string[] = []
+        class Parent {
+            constructor() {
+                makeObservable(this, { load: true }, { autoBind })
+            }
+            load(blocked = false): any {
+                events.push("parent")
+                return blocked ? new Promise(() => {}) : Promise.resolve(this)
+            }
+        }
+
+        class Child extends Parent {
+            constructor() {
+                super()
+                makeObservable(this, { load: override })
+            }
+            *load(blocked = false): any {
+                events.push("child")
+                try {
+                    return yield super.load(blocked)
+                } finally {
+                    events.push("child-finally")
+                }
+            }
+        }
+
+        if (wrapped) {
+            Child.prototype.load = flow(Child.prototype.load)
+        }
+        if (parentFirst) {
+            new Parent()
+        }
+        for (let i = 0; i < 2; i++) {
+            events.length = 0
+            const child = new Child()
+            expect(isFlow(child.load)).toBe(true)
+            expect(child.hasOwnProperty("load")).toBe(autoBind)
+            const receiver = {}
+            const pending = child.load.call(receiver)
+            expect(typeof pending.cancel).toBe("function")
+            expect(await pending).toBe(autoBind ? child : receiver)
+            expect(events).toEqual(["child", "parent", "child-finally"])
+            if (autoBind) {
+                expect(Object.getOwnPropertyDescriptor(child, "load")).toMatchObject({
+                    configurable: false,
+                    writable: false
+                })
+            }
+
+            events.length = 0
+            const blocked = child.load(true)
+            blocked.cancel()
+            await expect(blocked).rejects.toBeInstanceOf(FlowCancellationError)
+            expect(events).toEqual(["child", "parent", "child-finally"])
+        }
+
+        const parent = new Parent()
+        expect(isAction(parent.load)).toBe(true)
+        expect(await parent.load()).toBe(parent)
+    }
+)
 
 test("subclass - cannot re-annotate", () => {
     class Parent {
