@@ -660,6 +660,23 @@ test("defineProperty notifies keys observers", () => {
     expect(reactionCount).toBe(2)
 })
 
+test("set(array) ends its batch when an interceptor throws", () => {
+    const arr = observable([1])
+    const box = observable.box(0)
+    const seen = []
+    const disposeAutorun = autorun(() => seen.push(box.get()))
+    const disposeIntercept = mobx.intercept(arr, () => {
+        throw new Error("rejected")
+    })
+
+    expect(() => set(arr, 0, 5)).toThrow("rejected")
+    box.set(1)
+
+    expect(seen).toEqual([0, 1])
+    disposeIntercept()
+    disposeAutorun()
+})
+
 test("set(array) does not subscribe the running derivation to the array", () => {
     const arr = observable([1, 2, 3])
     let runCount = 0
