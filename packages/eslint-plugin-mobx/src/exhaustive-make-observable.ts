@@ -14,6 +14,18 @@ function create(context) {
         return field.computed ? `[${key}]` : key
     }
 
+    // The property name MobX sees at runtime: `foo`, `"foo"` and `["foo"]` are the same key.
+    // Names are quoted so that a literal "[KEY]" doesn't match the text of a computed `[KEY]`.
+    function fieldToName(field) {
+        const { key } = field
+        // `["__proto__"]` is a normal key, but `"__proto__": x` sets the prototype, so compare by text
+        if (key.type === "Literal" && key.value !== "__proto__") {
+            return JSON.stringify(String(key.value))
+        }
+        if (key.type === "Identifier" && !field.computed) return JSON.stringify(key.name)
+        return fieldToKey(field)
+    }
+
     return {
         'CallExpression[callee.name="makeObservable"]': makeObservable => {
             // Only interested about makeObservable(this, ...) in constructor or makeObservable({}, ...)
@@ -51,7 +63,11 @@ function create(context) {
                 if (member.static) return
                 if (member.kind === "constructor") return
                 if (member.decorators?.some(isMobxDecorator)) return
-                if (!annotationProps.some(prop => fieldToKey(prop) === fieldToKey(member))) {
+                if (
+                    !annotationProps.some(
+                        prop => prop.key && fieldToName(prop) === fieldToName(member)
+                    )
+                ) {
                     nonAnnotatedMembers.push(member)
                 }
             })
@@ -59,8 +75,13 @@ function create(context) {
             if (!secondArg && !nonAnnotatedMembers.length) {
                 context.report({ node: makeObservable, messageId: "missingAnnotationsArg" })
             } else if (nonAnnotatedMembers.length) {
-                // Set avoids reporting twice for setter+getter pair or actual duplicates
-                const keys = [...new Set(nonAnnotatedMembers.map(fieldToKey))]
+                // Map avoids reporting twice for setter+getter pair or actual duplicates
+                const keysByName = new Map<string, string>()
+                nonAnnotatedMembers.forEach(member => {
+                    const name = fieldToName(member)
+                    if (!keysByName.has(name)) keysByName.set(name, fieldToKey(member))
+                })
+                const keys = [...keysByName.values()]
                 const keyList = keys.map(key => `\`${key}\``).join(", ")
 
                 const fix = fixer => {

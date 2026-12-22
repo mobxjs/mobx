@@ -359,6 +359,119 @@ class C {
 `
 }
 
+// Quoted and computed literal keys name the same member as a bare identifier
+const validQuotedKeys = [
+    `
+class C {
+  count = 0
+  'label' = ""
+  get total() {}
+
+  constructor() {
+    makeObservable(this, { "count": true, label: true, ["total"]: true })
+  }
+}
+`,
+    `makeObservable({ "count": 0, 1: "one" }, { count: true, "1": true })`
+].map(code => ({ code }))
+
+const invalidQuotedKey = {
+    code: `
+class C {
+  count = 0
+  'my-label' = ""
+
+  constructor() {
+    makeObservable(this, { "count": true })
+  }
+}
+`,
+    errors: [{ messageId: "missingAnnotation", data: { keyList: "`'my-label'`" } }],
+    output: `
+class C {
+  count = 0
+  'my-label' = ""
+
+  constructor() {
+    makeObservable(this, { 'my-label': true,  "count": true })
+  }
+}
+`
+}
+
+// `[KEY]` is not the same member as a literal "[KEY]"
+const invalidComputedKey = {
+    code: `
+class C {
+  [KEY] = 0
+  "[KEY]" = 1
+
+  constructor() {
+    makeObservable(this, { "[KEY]": false })
+  }
+}
+`,
+    errors: [{ messageId: "missingAnnotation", data: { keyList: "`[KEY]`" } }],
+    output: `
+class C {
+  [KEY] = 0
+  "[KEY]" = 1
+
+  constructor() {
+    makeObservable(this, { [KEY]: true,  "[KEY]": false })
+  }
+}
+`
+}
+
+// `__proto__: x` and `"__proto__": x` set the prototype, they don't annotate a `["__proto__"]` field
+const invalidProtoKeys = ["__proto__", '"__proto__"'].map(key => ({
+    code: `
+class C {
+  ["__proto__"] = 0
+
+  constructor() {
+    makeObservable(this, { ${key}: true })
+  }
+}
+`,
+    errors: [{ messageId: "missingAnnotation", data: { keyList: '`["__proto__"]`' } }],
+    output: `
+class C {
+  ["__proto__"] = 0
+
+  constructor() {
+    makeObservable(this, { ["__proto__"]: true,  ${key}: true })
+  }
+}
+`
+}))
+
+// A getter and setter for the same name are reported once, however the names are written
+const invalidMixedKeyAccessors = {
+    code: `
+class C {
+  get count() { return 0 }
+  set "count"(value) {}
+
+  constructor() {
+    makeObservable(this, {})
+  }
+}
+`,
+    errors: [{ messageId: "missingAnnotation", data: { keyList: "`count`" } }],
+    output: `
+class C {
+  get count() { return 0 }
+  set "count"(value) {}
+
+  constructor() {
+    makeObservable(this, { count: true, })
+  }
+}
+`
+}
+
 // TypeScript private members can be annotated (or excluded with `false`), so they are still reported
 const invalidTsPrivate = {
     code: `
@@ -383,7 +496,7 @@ class C {
 }
 
 tester.run("exhaustive-make-observable", rule, {
-    valid: [...valid1, valid2, valid3, ...validKeyless],
+    valid: [...valid1, valid2, valid3, ...validKeyless, ...validQuotedKeys],
     invalid: [
         invalid1,
         invalid2,
@@ -394,6 +507,10 @@ tester.run("exhaustive-make-observable", rule, {
         invalid7,
         invalid8,
         invalidPrivate,
-        invalidTsPrivate
+        invalidTsPrivate,
+        invalidQuotedKey,
+        invalidComputedKey,
+        ...invalidProtoKeys,
+        invalidMixedKeyAccessors
     ]
 })
