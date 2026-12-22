@@ -1288,6 +1288,22 @@ test(".replace() calls and respects interceptors", () => {
     expect(Array.from(map)).toEqual(expectedMap)
 })
 
+test(".replace() recognizes a stable NaN key and still reports reordering", () => {
+    const m = map([[NaN, "unknown"]])
+    m.set(0, "zero")
+    const keys = []
+    const dispose = autorun(() => keys.push(Array.from(m.keys())))
+
+    m.replace(Array.from(m))
+    m.replace(Array.from(m).reverse())
+    dispose()
+
+    expect(keys).toEqual([
+        [NaN, 0],
+        [0, NaN]
+    ])
+})
+
 test(".replace() should reportChanged on key order change", () => {
     const map = mobx.observable.map([
         [1, 1],

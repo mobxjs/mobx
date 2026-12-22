@@ -5,6 +5,7 @@ import {
     IListenable,
     ObservableValue,
     checkIfStateModificationsAreAllowed,
+    compareDefault,
     createAtom,
     createInstanceofPredicate,
     makeIterable,
@@ -443,7 +444,8 @@ export class ObservableMap<K = any, V = any>
                     let next1 = iter1.next()
                     let next2 = iter2.next()
                     while (!next1.done) {
-                        if (next1.value !== next2.value) {
+                        // Both maps normalize -0 to 0, so Object.is matches Map key equality.
+                        if (!compareDefault(next1.value, next2.value)) {
                             this.keysAtom_.reportChanged()
                             break
                         }
