@@ -399,6 +399,54 @@ class C {
 `
 }
 
+// `[KEY]` is not the same member as a literal "[KEY]"
+const invalidComputedKey = {
+    code: `
+class C {
+  [KEY] = 0
+  "[KEY]" = 1
+
+  constructor() {
+    makeObservable(this, { "[KEY]": false })
+  }
+}
+`,
+    errors: [{ messageId: "missingAnnotation", data: { keyList: "`[KEY]`" } }],
+    output: `
+class C {
+  [KEY] = 0
+  "[KEY]" = 1
+
+  constructor() {
+    makeObservable(this, { [KEY]: true,  "[KEY]": false })
+  }
+}
+`
+}
+
+// `__proto__: x` and `"__proto__": x` set the prototype, they don't annotate a `["__proto__"]` field
+const invalidProtoKeys = ["__proto__", '"__proto__"'].map(key => ({
+    code: `
+class C {
+  ["__proto__"] = 0
+
+  constructor() {
+    makeObservable(this, { ${key}: true })
+  }
+}
+`,
+    errors: [{ messageId: "missingAnnotation", data: { keyList: '`["__proto__"]`' } }],
+    output: `
+class C {
+  ["__proto__"] = 0
+
+  constructor() {
+    makeObservable(this, { ["__proto__"]: true,  ${key}: true })
+  }
+}
+`
+}))
+
 // TypeScript private members can be annotated (or excluded with `false`), so they are still reported
 const invalidTsPrivate = {
     code: `
@@ -435,6 +483,8 @@ tester.run("exhaustive-make-observable", rule, {
         invalid8,
         invalidPrivate,
         invalidTsPrivate,
-        invalidQuotedKey
+        invalidQuotedKey,
+        invalidComputedKey,
+        ...invalidProtoKeys
     ]
 })

@@ -14,11 +14,15 @@ function create(context) {
         return field.computed ? `[${key}]` : key
     }
 
-    // The property name MobX sees at runtime: `foo`, `"foo"` and `["foo"]` are the same key
+    // The property name MobX sees at runtime: `foo`, `"foo"` and `["foo"]` are the same key.
+    // Names are quoted so that a literal "[KEY]" doesn't match the text of a computed `[KEY]`.
     function fieldToName(field) {
         const { key } = field
-        if (key.type === "Literal") return String(key.value)
-        if (key.type === "Identifier" && !field.computed) return key.name
+        // `["__proto__"]` is a normal key, but `"__proto__": x` sets the prototype, so compare by text
+        if (key.type === "Literal" && key.value !== "__proto__") {
+            return JSON.stringify(String(key.value))
+        }
+        if (key.type === "Identifier" && !field.computed) return JSON.stringify(key.name)
         return fieldToKey(field)
     }
 
