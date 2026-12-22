@@ -447,6 +447,31 @@ class C {
 `
 }))
 
+// A getter and setter for the same name are reported once, however the names are written
+const invalidMixedKeyAccessors = {
+    code: `
+class C {
+  get count() { return 0 }
+  set "count"(value) {}
+
+  constructor() {
+    makeObservable(this, {})
+  }
+}
+`,
+    errors: [{ messageId: "missingAnnotation", data: { keyList: "`count`" } }],
+    output: `
+class C {
+  get count() { return 0 }
+  set "count"(value) {}
+
+  constructor() {
+    makeObservable(this, { count: true, })
+  }
+}
+`
+}
+
 // TypeScript private members can be annotated (or excluded with `false`), so they are still reported
 const invalidTsPrivate = {
     code: `
@@ -485,6 +510,7 @@ tester.run("exhaustive-make-observable", rule, {
         invalidTsPrivate,
         invalidQuotedKey,
         invalidComputedKey,
-        ...invalidProtoKeys
+        ...invalidProtoKeys,
+        invalidMixedKeyAccessors
     ]
 })

@@ -75,8 +75,13 @@ function create(context) {
             if (!secondArg && !nonAnnotatedMembers.length) {
                 context.report({ node: makeObservable, messageId: "missingAnnotationsArg" })
             } else if (nonAnnotatedMembers.length) {
-                // Set avoids reporting twice for setter+getter pair or actual duplicates
-                const keys = [...new Set(nonAnnotatedMembers.map(fieldToKey))]
+                // Map avoids reporting twice for setter+getter pair or actual duplicates
+                const keysByName = new Map<string, string>()
+                nonAnnotatedMembers.forEach(member => {
+                    const name = fieldToName(member)
+                    if (!keysByName.has(name)) keysByName.set(name, fieldToKey(member))
+                })
+                const keys = [...keysByName.values()]
                 const keyList = keys.map(key => `\`${key}\``).join(", ")
 
                 const fix = fixer => {
