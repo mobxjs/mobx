@@ -1331,6 +1331,26 @@ test(".replace() should reportChanged on key order change", () => {
     expect(autorunInvocationCount).toBe(2)
 })
 
+test(".replace() keeps symbol keys of a plain object, like merge", () => {
+    const s = Symbol("s")
+    const map = mobx.observable.map({ a: 1, [s]: 2 })
+    const events = []
+    mobx.observe(map, change => {
+        events.push([change.type, change.name])
+    })
+
+    map.replace({ a: 3, [s]: 4 })
+
+    expect(Array.from(map)).toEqual([
+        ["a", 3],
+        [s, 4]
+    ])
+    expect(events).toEqual([
+        ["update", "a"],
+        ["update", s]
+    ])
+})
+
 test("#2112 - iterators should be resilient to concurrent delete operation", () => {
     function testIterator(method) {
         const map = mobx.observable.map([
