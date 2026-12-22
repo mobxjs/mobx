@@ -67,6 +67,8 @@ export class Reaction implements IDerivation, IReactionPublic {
 
     private flags_ = 0b00000
     private removeAbortListener_: Lambda | undefined = undefined
+    // set when track() rethrows an error that an error handler threw
+    private errorReportThrew_ = false
 
     constructor(
         public name_: string = __DEV__ ? "Reaction@" + getNextId() : "Reaction",
@@ -131,24 +133,47 @@ export class Reaction implements IDerivation, IReactionPublic {
             this.isScheduled = false
             const prev = globalState.trackingContext
             globalState.trackingContext = this
-            if (shouldCompute(this)) {
-                this.isTrackPending = true
+            let hasError = false
+            let error: unknown
+            try {
+                if (shouldCompute(this)) {
+                    this.isTrackPending = true
+                    this.errorReportThrew_ = false
 
-                try {
-                    this.onInvalidate_()
-                    if (__DEV__ && this.isTrackPending && isSpyEnabled()) {
-                        // onInvalidate didn't trigger track right away..
-                        spyReport({
-                            name: this.name_,
-                            type: "scheduled-reaction"
-                        })
+                    try {
+                        this.onInvalidate_()
+                        if (__DEV__ && this.isTrackPending && isSpyEnabled()) {
+                            // onInvalidate didn't trigger track right away..
+                            spyReport({
+                                name: this.name_,
+                                type: "scheduled-reaction"
+                            })
+                        }
+                    } catch (e) {
+                        // the handler already saw the error in track(), don't report the handler's error to it again
+                        if (this.errorReportThrew_) {
+                            throw e
+                        }
+                        this.reportExceptionInDerivation_(e)
                     }
-                } catch (e) {
-                    this.reportExceptionInDerivation_(e)
                 }
+            } catch (e) {
+                // the error handler threw, still close the batch below
+                hasError = true
+                error = e
             }
             globalState.trackingContext = prev
-            endBatch()
+            try {
+                endBatch()
+            } catch (e) {
+                // keep the earlier error if there is one
+                if (!hasError) {
+                    throw e
+                }
+            }
+            if (hasError) {
+                throw error
+            }
         }
     }
 
@@ -178,15 +203,33 @@ export class Reaction implements IDerivation, IReactionPublic {
             // disposed during last run. Clean up everything that was bound after the dispose call.
             clearObserving(this)
         }
-        if (isCaughtException(result)) {
-            this.reportExceptionInDerivation_(result.cause)
+        let hasError = false
+        let error: unknown
+        try {
+            if (isCaughtException(result)) {
+                this.reportExceptionInDerivation_(result.cause)
+            }
+        } catch (e) {
+            this.errorReportThrew_ = true
+            hasError = true
+            error = e
         }
         if (__DEV__ && notify) {
             spyReportEnd({
                 time: Date.now() - startTime
             })
         }
-        endBatch()
+        try {
+            endBatch()
+        } catch (e) {
+            // a reaction run by endBatch threw, keep the earlier error if there is one
+            if (!hasError) {
+                throw e
+            }
+        }
+        if (hasError) {
+            throw error
+        }
     }
 
     reportExceptionInDerivation_(error: any) {
@@ -287,6 +330,8 @@ function runReactionsHelper() {
     globalState.isRunningReactions = true
     const allReactions = globalState.pendingReactions
     let iterations = 0
+    let hasError = false
+    let error: unknown
 
     // While running reactions, new reactions might be triggered.
     // Hence we work with two variables and check whether
@@ -303,10 +348,21 @@ function runReactionsHelper() {
         }
         let remainingReactions = allReactions.splice(0)
         for (let i = 0, l = remainingReactions.length; i < l; i++) {
-            remainingReactions[i].runReaction_()
+            try {
+                remainingReactions[i].runReaction_()
+            } catch (e) {
+                // An error handler threw. Run the other reactions anyway and rethrow afterwards
+                if (!hasError) {
+                    hasError = true
+                    error = e
+                }
+            }
         }
     }
     globalState.isRunningReactions = false
+    if (hasError) {
+        throw error
+    }
 }
 
 export const isReaction = createInstanceofPredicate("Reaction", Reaction)

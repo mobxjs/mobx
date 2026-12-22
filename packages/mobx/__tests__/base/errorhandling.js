@@ -719,6 +719,155 @@ test("it should be possible to handle global errors in reactions - 2 - #1480", (
     })
 })
 
+test("a throwing onError handler doesn't stop other reactions", () => {
+    const a = mobx.observable.box(1)
+    const b = mobx.observable.box(1)
+    const values = []
+    const d1 = mobx.autorun(() => values.push(b.get()))
+    const d2 = mobx.autorun(
+        () => {
+            if (a.get() === 2) throw new Error("autorun")
+        },
+        {
+            onError(e) {
+                throw e
+            }
+        }
+    )
+    const d3 = mobx.reaction(
+        () => a.get(),
+        () => {
+            throw new Error("reaction")
+        },
+        {
+            onError(e) {
+                throw e
+            }
+        }
+    )
+
+    expect(() => a.set(2)).toThrow("autorun")
+    checkGlobalState()
+
+    b.set(2)
+    expect(values).toEqual([1, 2])
+
+    d1()
+    d2()
+    d3()
+})
+
+test("a delayed autorun whose onError throws keeps the first error", () => {
+    jest.useFakeTimers()
+    try {
+        const a = mobx.observable.box(1)
+        const b = mobx.observable.box(1)
+        const d1 = mobx.autorun(
+            () => {
+                if (b.get() === 2) throw new Error("second")
+            },
+            {
+                onError(e) {
+                    throw e
+                }
+            }
+        )
+        const d2 = mobx.autorun(
+            () => {
+                if (a.get() === 2) throw new Error("first")
+            },
+            {
+                delay: 1,
+                onError(e) {
+                    b.set(2)
+                    throw e
+                }
+            }
+        )
+        jest.runAllTimers()
+
+        a.set(2)
+        expect(() => jest.runAllTimers()).toThrow("first")
+        checkGlobalState()
+
+        d1()
+        d2()
+    } finally {
+        jest.useRealTimers()
+    }
+})
+
+test("an onError handler that throws keeps the first error when unobserving throws", () => {
+    const a = mobx.observable.box(1)
+    const b = mobx.observable.box(1)
+    mobx.onBecomeUnobserved(b, () => {
+        throw new Error("second")
+    })
+    const d2 = mobx.autorun(() => b.get())
+    const d1 = mobx.autorun(
+        () => {
+            if (a.get() === 2) throw new Error("first")
+        },
+        {
+            onError(e) {
+                d2()
+                throw e
+            }
+        }
+    )
+
+    expect(() => a.set(2)).toThrow("first")
+    expect(mobx._getGlobalState().inBatch).toBe(0)
+    // the throwing listener leaves its entry in the pending list until the next batch ends
+    mobx.transaction(() => {})
+    checkGlobalState()
+
+    d1()
+})
+
+test("an onError handler that throws runs once and its error is rethrown as is", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    const d = mobx.autorun(
+        () => {
+            if (a.get() === 2) throw new Error("body")
+        },
+        {
+            onError(e) {
+                calls.push(e.message)
+                throw new Error(`handled ${e.message}`)
+            }
+        }
+    )
+
+    expect(() => a.set(2)).toThrow(new Error("handled body"))
+    expect(calls).toEqual(["body"])
+    checkGlobalState()
+
+    d()
+})
+
+test("a throwing global reaction error handler runs once per error", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    const disposeHandler = mobx.onReactionError(e => {
+        calls.push(e.message)
+        throw new Error(`global ${e.message}`)
+    })
+    const d = mobx.autorun(() => {
+        if (a.get() === 2) throw new Error("body")
+    })
+
+    utils.supressConsole(() => {
+        expect(() => a.set(2)).toThrow(new Error("global body"))
+    })
+    expect(calls).toEqual(["body"])
+    checkGlobalState()
+
+    disposeHandler()
+    d()
+})
+
 test("global error handling will be skipped when using disableErrorBoundaries - 1", () => {
     utils.supressConsole(() => {
         mobx.configure({ disableErrorBoundaries: true })
@@ -767,4 +916,37 @@ test("error in effect of when is properly cleaned up", () => {
     })
 
     checkGlobalState()
+})
+
+test("an action ends cleanly when a reaction's onError throws", () => {
+    const events = []
+    const stop = mobx.spy(e => {
+        if (e.spyReportStart) events.push("start")
+        if (e.spyReportEnd) events.push("end")
+    })
+    const a = mobx.observable.box(1)
+    const d = mobx.autorun(
+        () => {
+            if (a.get() === 2) throw new Error("reaction")
+        },
+        {
+            onError(e) {
+                throw e
+            }
+        }
+    )
+    events.length = 0
+
+    expect(() =>
+        mobx.runInAction(() => {
+            a.set(2)
+            throw new Error("action")
+        })
+    ).toThrow()
+    stop()
+    checkGlobalState()
+    expect(mobx._getGlobalState().suppressReactionErrors).toBe(false)
+    expect(events.filter(e => e === "end").length).toBe(events.filter(e => e === "start").length)
+
+    d()
 })
