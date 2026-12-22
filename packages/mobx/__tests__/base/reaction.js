@@ -351,6 +351,20 @@ test("abort listener is removed when a reaction disposes itself", async () => {
     expect(listeners.size).toBe(0)
 })
 
+test.each([1, 2])("promised when stops tracking if the predicate throws on run %i", async run => {
+    const value = mobx.observable.box(1)
+    const error = new Error("predicate failed")
+    const predicate = jest.fn(() => {
+        if (value.get() === run) throw error
+        return false
+    })
+    const promise = mobx.when(predicate)
+    value.set(2)
+    await expect(promise).rejects.toBe(error)
+    value.set(3)
+    expect(predicate).toHaveBeenCalledTimes(run)
+})
+
 test("#278 do not rerun if expr output doesn't change", () => {
     const a = mobx.observable.box(1)
     const values = []
