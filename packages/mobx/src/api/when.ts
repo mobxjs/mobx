@@ -69,6 +69,19 @@ function _when(predicate: () => boolean, effect: Lambda, opts: IWhenOptions): IR
             effectAction()
         }
     }, opts)
+    if (timeoutHandle) {
+        const reaction = disposer[$mobx]
+        if (reaction.isDisposed) {
+            clearTimeout(timeoutHandle)
+        } else {
+            // Clear the timer on any later dispose: the predicate, the disposer, `cancel()` or `signal`
+            const dispose = reaction.dispose
+            reaction.dispose = () => {
+                clearTimeout(timeoutHandle)
+                dispose.call(reaction)
+            }
+        }
+    }
     return disposer
 }
 
