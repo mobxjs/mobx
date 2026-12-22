@@ -1775,6 +1775,20 @@ test("single arg when returns a promise", async () => {
     await mobx.when(() => x.get() === 3)
 })
 
+test("when with explicit undefined options returns a cancelable promise", async () => {
+    const ready = mobx.observable.box(false)
+    const result = mobx.when(() => ready.get(), undefined)
+    expect(typeof result.cancel).toBe("function")
+
+    const resolved = jest.fn()
+    const done = result.then(resolved)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(resolved).not.toHaveBeenCalled()
+    mobx.runInAction(() => ready.set(true))
+    await done
+    expect(resolved).toHaveBeenCalledTimes(1)
+})
+
 test("single arg when returns a can timeout", async () => {
     const x = mobx.observable.box(1)
 
