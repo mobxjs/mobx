@@ -1778,7 +1778,9 @@ test("single arg when returns a promise", async () => {
 test("when with explicit undefined options returns a cancelable promise", async () => {
     const ready = mobx.observable.box(false)
     const result = mobx.when(() => ready.get(), undefined)
-    expect(typeof result.cancel).toBe("function")
+    const cancelled = mobx.when(() => ready.get(), undefined)
+    cancelled.cancel()
+    await expect(cancelled).rejects.toThrow("WHEN_CANCELLED")
 
     const resolved = jest.fn()
     const done = result.then(resolved)
