@@ -789,7 +789,7 @@ test("enumerability", () => {
 
     expect(ownProps).toEqual([
         "a",
-        "a2" // a2 is now initialized as well, altough never accessed!
+        "a2" // a2 is now initialized as well, although never accessed!
     ])
 
     expect(props).toEqual(["a", "a2"])
@@ -834,7 +834,7 @@ test("enumerability - workaround", () => {
 
     expect(ownProps).toEqual([
         "a",
-        "a2" // a2 is now initialized as well, altough never accessed!
+        "a2" // a2 is now initialized as well, although never accessed!
     ])
 
     expect(props).toEqual(["a", "a2"])

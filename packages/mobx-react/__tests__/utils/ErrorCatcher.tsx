@@ -4,7 +4,7 @@ interface ErrorCatcherState {
     hasError: boolean
 }
 
-// FIXME: saddly, this does not work as hoped, see: https://github.com/facebook/react/issues/10474#issuecomment-332810203
+// FIXME: sadly, this does not work as hoped, see: https://github.com/facebook/react/issues/10474#issuecomment-332810203
 export default class ErrorCatcher extends React.Component<any, Readonly<ErrorCatcherState>> {
     static lastError
     static getError

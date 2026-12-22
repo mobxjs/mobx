@@ -110,7 +110,7 @@ export function set(obj: any, key: any, value?: any): void {
         }
         startBatch()
         try {
-            if (key >= obj.length) {
+            if (key >= obj[$mobx].values_.length) {
                 obj.length = key + 1
             }
             obj[key] = value

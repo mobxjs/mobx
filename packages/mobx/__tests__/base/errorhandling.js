@@ -368,7 +368,7 @@ test("error handling assistence ", function (done) {
     const errorSpy = jest.spyOn(console, "error").mockImplementation(() => {})
     const warnSpy = jest.spyOn(console, "warn").mockImplementation(() => {})
     const values = [] // produced errors
-    const thrown = [] // list of actually thrown exceptons
+    const thrown = [] // list of actually thrown exceptions
 
     const a = observable.box(3)
     const b = computed(function () {

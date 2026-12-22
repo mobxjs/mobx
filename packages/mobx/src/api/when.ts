@@ -1,6 +1,7 @@
 import {
     $mobx,
     IReactionDisposer,
+    IReactionPublic,
     Lambda,
     autorun,
     createAction,
@@ -84,7 +85,12 @@ function whenPromise(
     let cancel
     let abort
     const res = new Promise((resolve, reject) => {
-        let disposer = _when(predicate, resolve as Lambda, assign({}, opts, { onError: reject }))
+        // The predicate can throw before _when returns its disposer.
+        const onError = (error: unknown, reaction?: IReactionPublic) => {
+            reaction?.dispose()
+            reject(error)
+        }
+        let disposer = _when(predicate, resolve as Lambda, assign({}, opts, { onError }))
         cancel = () => {
             disposer()
             reject(new Error("WHEN_CANCELLED"))
