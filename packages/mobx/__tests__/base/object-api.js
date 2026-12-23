@@ -707,3 +707,22 @@ test("set(array) does not warn with observableRequiresReaction", () => {
     expect(warn).not.toHaveBeenCalled()
     expect(arr.slice()).toEqual([1, 5, 3, 6])
 })
+
+test("set(obj, values) keeps symbol keys, like set(obj, key, value)", () => {
+    const s = Symbol("s")
+    const obj = observable({ a: 1, [s]: 2 })
+    const map = observable.map({ a: 1, [s]: 2 })
+
+    set(obj, { a: 3, [s]: 4 })
+    set(map, { a: 3, [s]: 4 })
+
+    expect(obj.a).toBe(3)
+    expect(obj[s]).toBe(4)
+    expect(map.get("a")).toBe(3)
+    expect(map.get(s)).toBe(4)
+
+    const s2 = Symbol("s2")
+    set(obj, { [s2]: 5 })
+    expect(obj[s2]).toBe(5)
+    expect(has(obj, s2)).toBe(true)
+})
