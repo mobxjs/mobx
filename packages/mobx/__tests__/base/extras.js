@@ -496,6 +496,30 @@ test("deepEquals should yield correct results for complex objects #1118 - 1", ()
     expect(mobx.compareStructural(d2016jan1, d2016jan1_2)).toBe(true)
 })
 
+test("deepEquals compares errors by name, message and own enumerable properties", () => {
+    const withCode = code => Object.assign(new Error("a"), { code })
+
+    for (const equals of [mobx.compareStructural, mobx.compareShallow]) {
+        expect(equals(new Error("a"), new Error("a"))).toBe(true)
+        expect(equals(new Error("a"), new Error("b"))).toBe(false)
+        expect(equals(new TypeError("a"), new TypeError("b"))).toBe(false)
+        expect(equals(withCode(1), withCode(1))).toBe(true)
+        expect(equals(withCode(1), withCode(2))).toBe(false)
+    }
+    const renamed = new Error("a")
+    renamed.name = "AbortError"
+    expect(mobx.compareStructural(renamed, new Error("a"))).toBe(false)
+
+    const store = mobx.observable({ error: null }, { error: mobx.observableStruct })
+    const messages = []
+    const dispose = mobx.autorun(() => messages.push(store.error?.message))
+    store.error = new Error("timeout")
+    store.error = new Error("timeout")
+    store.error = new Error("not found")
+    dispose()
+    expect(messages).toEqual([undefined, "timeout", "not found"])
+})
+
 test("deepEquals should yield correct results for complex objects #1118 - 2", () => {
     class A {
         x = 3

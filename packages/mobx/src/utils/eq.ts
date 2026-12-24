@@ -72,6 +72,12 @@ function eq(a: any, b: any, depth: number, aStack?: any[], bStack?: any[]) {
             return (
                 typeof Symbol !== "undefined" && Symbol.valueOf.call(a) === Symbol.valueOf.call(b)
             )
+        case "[object Error]":
+            // `name` and `message` are not enumerable, so the key comparison below misses them.
+            if (a.name !== b.name || a.message !== b.message) {
+                return false
+            }
+            break
         case "[object Map]":
         case "[object Set]":
             // Maps and Sets are unwrapped to arrays of entry-pairs, adding an incidental level.
