@@ -8,6 +8,7 @@ import {
     IListenable,
     addHiddenFinalProp,
     checkIfStateModificationsAreAllowed,
+    compareDefault,
     createInstanceofPredicate,
     getNextId,
     hasInterceptors,
@@ -330,7 +331,7 @@ export class ObservableArrayAdministration
                 newValue = change.newValue
             }
             newValue = this.enhancer_(newValue, oldValue)
-            const changed = newValue !== oldValue
+            const changed = !compareDefault(newValue, oldValue)
             if (changed) {
                 values[index] = newValue
                 this.notifyArrayChildUpdate_(index, newValue, oldValue)

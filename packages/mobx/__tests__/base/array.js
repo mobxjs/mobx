@@ -959,3 +959,24 @@ test("accessing out of bound indices is supported", () => {
     expect(array.length).toBe(1002)
     expect(array[1001]).toBe("foo")
 })
+
+test("assigning an item compares values like other observables", () => {
+    const array = observable.array([NaN, 0])
+    const events = []
+    let runCount = 0
+    const dispose = autorun(() => {
+        array.slice()
+        runCount++
+    })
+    mobx.observe(array, change => events.push([change.index, change.newValue]))
+
+    array[0] = NaN
+    expect(runCount).toBe(1)
+    array[1] = 0
+    expect(runCount).toBe(1)
+    array[1] = -0
+    expect(runCount).toBe(2)
+    expect(Object.is(array[1], -0)).toBe(true)
+    expect(events).toEqual([[1, -0]])
+    dispose()
+})
