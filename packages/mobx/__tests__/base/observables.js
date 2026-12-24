@@ -2110,6 +2110,43 @@ test("(for objects) keeping computed properties alive recalculates when accessin
     expect(calcs).toBe(2)
 })
 
+test("a computed dropped by a keepAlive computed keeps its value on the next read", () => {
+    const useDefault = mobx.observable.box(true)
+    const size = mobx.observable.box(1)
+    const defaultSize = mobx.computed(() => size.get() * 10)
+    const currentSize = mobx.computed(() => (useDefault.get() ? defaultSize.get() : size.get()), {
+        keepAlive: true
+    })
+    expect(currentSize.get()).toBe(10)
+
+    mobx.runInAction(() => {
+        useDefault.set(false)
+        size.set(2)
+    })
+    expect(currentSize.get()).toBe(2) // no longer depends on defaultSize
+    expect(defaultSize.get()).toBe(20)
+    expect(defaultSize.get()).toBe(20)
+})
+
+test("a keepAlive computed whose equals throws does not block reactions", () => {
+    const box = mobx.observable.box(1)
+    const double = mobx.computed(() => box.get() * 2, {
+        keepAlive: true,
+        equals() {
+            throw new Error("boom")
+        }
+    })
+    expect(double.get()).toBe(2)
+    mobx.runInAction(() => box.set(2))
+    expect(() => double.get()).toThrow("boom")
+
+    const seen = []
+    const dispose = mobx.autorun(() => seen.push(box.get()))
+    mobx.runInAction(() => box.set(3))
+    dispose()
+    expect(seen).toEqual([2, 3])
+})
+
 test("tuples", () => {
     // See #1391
     function tuple() {

@@ -639,6 +639,22 @@ test("onBecomeObserved fires for a dependency gained by an observed computed in 
     expect(events).toEqual(["BO", "BUO"])
 })
 
+test("onBecomeUnobserved fires when an untracked read of a keepAlive computed drops a dependency", () => {
+    const events: string[] = []
+    const enabled = observable.box(true)
+    const resource = observable.box(1)
+    onBecomeObserved(resource, () => events.push("BO"))
+    onBecomeUnobserved(resource, () => events.push("BUO"))
+    const derived = computed(() => (enabled.get() ? resource.get() : null), { keepAlive: true })
+
+    expect(derived.get()).toBe(1)
+    expect(events).toEqual(["BO"])
+
+    runInAction(() => enabled.set(false))
+    expect(derived.get()).toBe(null)
+    expect(events).toEqual(["BO", "BUO"])
+})
+
 test("temporary computed observers do not activate lifecycle hooks", () => {
     const events: string[] = []
     const enabled = observable.box(false)

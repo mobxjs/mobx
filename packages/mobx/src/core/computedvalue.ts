@@ -213,6 +213,18 @@ export class ComputedValue<T> implements IObservable, IWritableComputedValue<T>,
                 this.value_ = this.computeValue_(false)
                 endBatch()
             }
+        } else if (
+            globalState.inBatch === 0 &&
+            this.dependenciesState_ !== IDerivationState_.UP_TO_DATE_
+        ) {
+            // Recomputing can drop dependencies, and only a batch releases them. Otherwise they
+            // stay pending, and a dropped computed loses its value during its next read
+            startBatch()
+            try {
+                return this.get()
+            } finally {
+                endBatch()
+            }
         } else {
             const wasBeingObserved = this.isBeingObserved
             reportObserved(this)
