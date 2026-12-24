@@ -1440,3 +1440,106 @@ test('initialization should not violate `enforceActions: "always"` - discussion 
     configure({ enforceActions: "always" })
     observable(new Map([["x", "x"]]))
 })
+
+describe("iterating does not track has() per key", () => {
+    const iterate = {
+        values: map => Array.from(map.values()),
+        entries: map => Array.from(map.entries(), ([, value]) => value),
+        "for..of": map => {
+            const result = []
+            for (const [, value] of map) {
+                result.push(value)
+            }
+            return result
+        },
+        forEach: map => {
+            const result = []
+            map.forEach(value => result.push(value))
+            return result
+        }
+    }
+
+    test.each(Object.keys(iterate))("%s", name => {
+        const map = mobx.observable.map({ a: 1, b: undefined })
+        const seen = []
+        const dispose = autorun(() => seen.push(iterate[name](map)))
+
+        expect(map.hasMap_.size).toBe(0)
+        expect(mobx.getDependencyTree(dispose).dependencies.map(dep => dep.name)).toEqual([
+            map.keysAtom_.name_,
+            map.data_.get("a").name_,
+            map.data_.get("b").name_
+        ])
+
+        map.delete("b")
+        map.set("b", undefined)
+        runInAction(() => {
+            map.delete("b")
+            map.set("b", undefined)
+        })
+        map.replace({ b: undefined, a: 1 })
+        map.clear()
+        expect(seen).toEqual([
+            [1, undefined],
+            [1],
+            [1, undefined],
+            [1, undefined],
+            [undefined, 1],
+            []
+        ])
+        dispose()
+    })
+})
+
+test("a derivation consuming an iterator created elsewhere reacts to the entries it has read", () => {
+    const map = mobx.observable.map({ a: undefined, b: 2 })
+    let runs = 0
+    const dispose = autorun(() => {
+        runs++
+        Array.from(mobx.untracked(() => map.values()))
+    })
+
+    map.set("c", 3) // not read, and the keys are not observed
+    expect(runs).toBe(1)
+    map.delete("a")
+    expect(runs).toBe(2)
+    runInAction(() => {
+        map.delete("b")
+        map.set("b", 2)
+    })
+    expect(runs).toBe(3)
+    dispose()
+})
+
+test("iterating calls get() and has() overridden in a subclass", () => {
+    class PrefixedMap extends mobx.ObservableMap {
+        get(key) {
+            return `get ${super.get(key)}`
+        }
+    }
+    class FilteredMap extends mobx.ObservableMap {
+        has(key) {
+            return key !== "a" && super.has(key)
+        }
+    }
+    const data = { a: 1, b: 2 }
+
+    expect(Array.from(new PrefixedMap(data).values())).toEqual(["get 1", "get 2"])
+    expect(Array.from(new PrefixedMap(data))).toEqual([
+        ["a", "get 1"],
+        ["b", "get 2"]
+    ])
+    expect(Array.from(new FilteredMap(data).values())).toEqual([undefined, 2])
+})
+
+test("iteration survives replace() and dehances values", () => {
+    const map = mobx.observable.map({ a: 1, b: 2, c: 3 })
+    mobx._interceptReads(map, value => value && value * 10)
+    const values = map.values()
+
+    expect(values.next().value).toBe(10)
+    map.replace({ c: 3, a: 1, b: 4 })
+    map.delete("b")
+    // the iterator still walks the old keys
+    expect(Array.from(values)).toEqual([undefined, 30])
+})

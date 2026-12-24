@@ -304,6 +304,16 @@ export class ObservableMap<K = any, V = any>
         return value
     }
 
+    // `get` for a key that was just yielded by `keys()`. It skips tracking `has(key)`, because
+    // `delete` always reports a change of the value's observable as well.
+    private getIterated_(key: K): V | undefined {
+        const { get, has } = ObservableMap.prototype
+        // Subclasses can override `get` and `has` (mobx-state-tree does)
+        const observable = this.get === get && this.has === has ? this.data_.get(key) : undefined
+        // The key can be gone if `replace` swapped `data_` during the iteration
+        return observable ? this.dehanceValue_(observable.get()) : this.get(key)
+    }
+
     keys(): MapIterator<K> {
         this.keysAtom_.reportObserved()
         return this.data_.keys()
@@ -317,7 +327,7 @@ export class ObservableMap<K = any, V = any>
                 const { done, value } = keys.next()
                 return {
                     done,
-                    value: done ? (undefined as any) : self.get(value)
+                    value: done ? (undefined as any) : self.getIterated_(value)
                 }
             }
         })
@@ -331,7 +341,9 @@ export class ObservableMap<K = any, V = any>
                 const { done, value } = keys.next()
                 return {
                     done,
-                    value: done ? (undefined as any) : ([value, self.get(value)!] as [K, V])
+                    value: done
+                        ? (undefined as any)
+                        : ([value, self.getIterated_(value)!] as [K, V])
                 }
             }
         })
