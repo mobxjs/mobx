@@ -46,6 +46,17 @@ function mobxReactPlugin(options: mobxReactPlugin.Options = {}): mobxReactPlugin
         },
         configResolved(config) {
             root = config.root
+            const names = config.plugins?.map(plugin => plugin.name) ?? []
+            const compiler = names.indexOf("vite:react-compiler")
+            if (
+                normalized.observer &&
+                compiler !== -1 &&
+                compiler < names.indexOf("mobx-react-plugin")
+            ) {
+                throw new Error(
+                    `[mobx-react-plugin] List mobxReactPlugin() before react({ compiler }) in the Vite "plugins" array.`
+                )
+            }
         },
         async transform(code, id) {
             if (id.startsWith("\0")) {
@@ -116,7 +127,7 @@ namespace mobxReactPlugin {
         config(userConfig?: {
             optimizeDeps?: { exclude?: string[] }
         }): { optimizeDeps: { include: string[] } } | null
-        configResolved(config: { root: string }): void
+        configResolved(config: { root: string; plugins?: readonly { name: string }[] }): void
         transform(
             code: string,
             id: string
