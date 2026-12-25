@@ -645,6 +645,24 @@ test("compareStructural compares ArrayBuffer and DataView contents", () => {
     expect(mobx.compareStructural(view([9, 1, 2], 1), view([8, 1, 2], 1))).toBe(true)
     expect(mobx.compareStructural(view([9, 1, 2], 1), view([9, 1, 3], 1))).toBe(false)
     expect(mobx.compareStructural(view([1, 2], 0, 1), view([1, 2], 0, 2))).toBe(false)
+
+    // Objects that only spoof a buffer's Symbol.toStringTag are ordinary objects
+    const spoofed = (tag, value) => ({ value, [Symbol.toStringTag]: tag })
+    expect(
+        mobx.compareStructural(spoofed("ArrayBuffer", 1), spoofed("ArrayBuffer", 2))
+    ).toBe(false)
+    expect(
+        mobx.compareStructural(spoofed("ArrayBuffer", 1), spoofed("ArrayBuffer", 1))
+    ).toBe(true)
+    expect(mobx.compareStructural(spoofed("DataView", 1), spoofed("DataView", 2))).toBe(false)
+
+    if (typeof structuredClone === "function") {
+        const detached = buffer([1, 2])
+        const detachedView = new DataView(detached)
+        structuredClone(detached, { transfer: [detached] })
+        expect(mobx.compareStructural(detached, buffer([]))).toBe(false)
+        expect(mobx.compareStructural(detachedView, view([1, 2], 0))).toBe(false)
+    }
 })
 
 test("jest is behaving correctly", () => {

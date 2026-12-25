@@ -29,6 +29,24 @@ function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
     return true
 }
 
+// Returns undefined for values that only carry a buffer's Symbol.toStringTag:
+// those are ordinary objects and fall through to the key comparison below.
+function equalBuffers(a: any, b: any): boolean | undefined {
+    let aBytes: Uint8Array
+    let bBytes: Uint8Array
+    try {
+        aBytes = new Uint8Array(a)
+        bBytes = new Uint8Array(b)
+    } catch (e) {
+        // A detached buffer cannot be read, so distinct values are unequal
+        return false
+    }
+    if (aBytes.buffer !== a || bBytes.buffer !== b) {
+        return undefined
+    }
+    return equalBytes(aBytes, bBytes)
+}
+
 // Copied from https://github.com/jashkenas/underscore/blob/5c237a7c682fb68fd5378203f0bf22dce1624854/underscore.js#L1186-L1289
 // Modified: "Deep compare objects" part to iterate over keys in forward order instead of reverse order.
 //
@@ -81,14 +99,27 @@ function eq(a: any, b: any, depth: number, aStack?: any[], bStack?: any[]) {
             // of `NaN` are not equivalent.
             return +a === +b
         case "[object ArrayBuffer]":
-        case "[object SharedArrayBuffer]":
+        case "[object SharedArrayBuffer]": {
             // Buffers have no enumerable keys, so compare their bytes
-            return equalBytes(new Uint8Array(a), new Uint8Array(b))
+            const result = equalBuffers(a, b)
+            if (result !== undefined) {
+                return result
+            }
+            break
+        }
         case "[object DataView]":
-            return equalBytes(
-                new Uint8Array(a.buffer, a.byteOffset, a.byteLength),
-                new Uint8Array(b.buffer, b.byteOffset, b.byteLength)
-            )
+            if (ArrayBuffer.isView(a) && ArrayBuffer.isView(b)) {
+                try {
+                    return equalBytes(
+                        new Uint8Array(a.buffer, a.byteOffset, a.byteLength),
+                        new Uint8Array(b.buffer, b.byteOffset, b.byteLength)
+                    )
+                } catch (e) {
+                    // A view over a detached buffer cannot be read
+                    return false
+                }
+            }
+            break
         case "[object Symbol]":
             return (
                 typeof Symbol !== "undefined" && Symbol.valueOf.call(a) === Symbol.valueOf.call(b)
