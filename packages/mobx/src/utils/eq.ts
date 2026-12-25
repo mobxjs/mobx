@@ -5,6 +5,7 @@ import {
     isES6Set,
     isObservableSet,
     hasProp,
+    getDescriptor,
     isFunction,
     objectPrototype,
     arrayFrom
@@ -35,23 +36,23 @@ function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
 // getter traps on the compared values).
 const arrayBufferByteLength =
     typeof ArrayBuffer !== "undefined"
-        ? Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, "byteLength")!.get!
+        ? getDescriptor(ArrayBuffer.prototype, "byteLength")!.get!
         : undefined
 const sharedArrayBufferByteLength =
     typeof SharedArrayBuffer !== "undefined"
-        ? Object.getOwnPropertyDescriptor(SharedArrayBuffer.prototype, "byteLength")!.get!
+        ? getDescriptor(SharedArrayBuffer.prototype, "byteLength")!.get!
         : undefined
 const dataViewBuffer =
     typeof DataView !== "undefined"
-        ? Object.getOwnPropertyDescriptor(DataView.prototype, "buffer")!.get!
+        ? getDescriptor(DataView.prototype, "buffer")!.get!
         : undefined
 const dataViewByteOffset =
     typeof DataView !== "undefined"
-        ? Object.getOwnPropertyDescriptor(DataView.prototype, "byteOffset")!.get!
+        ? getDescriptor(DataView.prototype, "byteOffset")!.get!
         : undefined
 const dataViewByteLength =
     typeof DataView !== "undefined"
-        ? Object.getOwnPropertyDescriptor(DataView.prototype, "byteLength")!.get!
+        ? getDescriptor(DataView.prototype, "byteLength")!.get!
         : undefined
 
 function isNativeBuffer(value: any): boolean {
