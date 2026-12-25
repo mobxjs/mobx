@@ -1440,3 +1440,34 @@ test('initialization should not violate `enforceActions: "always"` - discussion 
     configure({ enforceActions: "always" })
     observable(new Map([["x", "x"]]))
 })
+
+test("key entries are cleaned up after a computed is read in an action", () => {
+    const x = map({ a: 1 })
+    const key = mobx.observable.box("a")
+    const value = mobx.computed(() => x.get(key.get()))
+
+    const values = []
+    mobx.runInAction(() => {
+        values.push(value.get())
+        key.set("b")
+        values.push(value.get())
+        // the entry is still needed here, the computed depends on it
+        x.set("b", 2)
+        values.push(value.get())
+    })
+    expect(values).toEqual([1, undefined, 2])
+    expect(Array.from(x.hasMap_.keys())).toEqual([])
+
+    // an entry that is still observed elsewhere stays
+    const events = []
+    const disposer = autorun(() => {
+        events.push(x.has("b"))
+    })
+    mobx.runInAction(() => value.get())
+    expect(Array.from(x.hasMap_.keys())).toEqual(["b"])
+    x.delete("b")
+    expect(events).toEqual([true, false])
+
+    disposer()
+    expect(Array.from(x.hasMap_.keys())).toEqual([])
+})

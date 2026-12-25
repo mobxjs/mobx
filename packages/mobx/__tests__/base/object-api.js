@@ -569,6 +569,37 @@ test("pending keys are cleaned up once they become unobserved", () => {
     expect(pendingKeys()).toEqual([])
 })
 
+test("pending keys are cleaned up after a computed is read in an action", () => {
+    const x = observable({})
+    const pendingKeys = () => Array.from(x[mobx.$mobx].pendingKeys_?.keys() ?? [])
+    const value = mobx.computed(() => x.a)
+
+    const values = []
+    mobx.runInAction(() => {
+        values.push(value.get())
+        // the entry is still needed here, the computed depends on it
+        x.a = 1
+        values.push(value.get())
+        remove(x, "a")
+        values.push(value.get())
+    })
+    expect(values).toEqual([undefined, 1, undefined])
+    expect(pendingKeys()).toEqual([])
+
+    // an entry that is still observed elsewhere stays
+    const events = []
+    const disposer = autorun(() => {
+        events.push(has(x, "a"))
+    })
+    mobx.runInAction(() => value.get())
+    expect(pendingKeys()).toEqual(["a"])
+    set(x, "a", 1)
+    expect(events).toEqual([false, true])
+
+    disposer()
+    expect(pendingKeys()).toEqual([])
+})
+
 test("keys(set)", () => {
     const todos = observable.set([1])
     const snapshots = []

@@ -267,6 +267,8 @@ export class ObservableObjectAdministration
             )
             this.pendingKeys_.set(key, entry)
             entry.onBUOL = new Set([() => this.pendingKeys_?.delete(key)])
+            // Run the cleanup even if only an unobserved computed read in a batch uses this entry
+            entry.isBeingObserved = true
         }
         return entry.get()
     }
