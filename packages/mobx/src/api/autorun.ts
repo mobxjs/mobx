@@ -60,7 +60,6 @@ export function autorun(
             opts.requiresObservable
         )
     } else {
-        const scheduler = createSchedulerFromOptions(opts)
         // debounced autorun
         let isScheduled = false
 
@@ -80,6 +79,7 @@ export function autorun(
             opts.onError,
             opts.requiresObservable
         )
+        const scheduler = createSchedulerFromOptions(opts, reaction)
     }
 
     function reactionRunner() {
@@ -99,12 +99,18 @@ export type IReactionOptions<T, FireImmediately extends boolean> = IAutorunOptio
 
 const run = (f: Lambda) => f()
 
-function createSchedulerFromOptions(opts: IAutorunOptions) {
-    return opts.scheduler
-        ? opts.scheduler
-        : opts.delay
-        ? (f: Lambda) => setTimeout(f, opts.delay!)
-        : run
+function createSchedulerFromOptions(opts: IAutorunOptions, reaction: Reaction) {
+    if (opts.scheduler || !opts.delay) {
+        return opts.scheduler || run
+    }
+    let timeoutHandle: any
+    // Clear the timer on any dispose: the disposer, `r.dispose()` or `signal`
+    const dispose = reaction.dispose
+    reaction.dispose = () => {
+        clearTimeout(timeoutHandle)
+        dispose.call(reaction)
+    }
+    return (f: Lambda) => (timeoutHandle = setTimeout(f, opts.delay))
 }
 
 export function reaction<T, FireImmediately extends boolean = false>(
@@ -130,7 +136,6 @@ export function reaction<T, FireImmediately extends boolean = false>(
         opts.onError ? wrapErrorHandler(opts.onError, effect) : effect
     )
     const runSync = !opts.scheduler && !opts.delay
-    const scheduler = createSchedulerFromOptions(opts)
 
     let firstTime = true
     let isScheduled = false
@@ -151,6 +156,7 @@ export function reaction<T, FireImmediately extends boolean = false>(
         opts.onError,
         opts.requiresObservable
     )
+    const scheduler = createSchedulerFromOptions(opts, r)
 
     function reactionRunner() {
         isScheduled = false
