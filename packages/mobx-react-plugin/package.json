@@ -67,7 +67,8 @@
         "@types/babel__generator": "^7.6.8",
         "@types/picomatch": "^4.0.0",
         "babel-plugin-react-compiler": "1.0.0",
-        "mobx-react-lite": "^5.1.3"
+        "mobx-react-lite": "^5.1.3",
+        "oxc-transform-react": "0.164.0"
     },
     "scripts": {
         "prebuild": "rm -rf dist",
