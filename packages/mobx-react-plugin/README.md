@@ -99,7 +99,21 @@ export default defineConfig({
 
 This works with `@vitejs/plugin-react`, `@vitejs/plugin-react-swc` and `@vitejs/plugin-react-oxc`, with or without React Compiler.
 
-With React Compiler through `@vitejs/plugin-react` and `@rolldown/plugin-babel`:
+With the native React Compiler of `@vitejs/plugin-react` 6.1+ (the `compiler` option, which runs the Rust port of React Compiler from the `oxc-transform-react` package):
+
+```ts
+import { defineConfig } from "vite"
+import react from "@vitejs/plugin-react"
+import mobxReactPlugin from "mobx-react-plugin/vite"
+
+export default defineConfig({
+    plugins: [mobxReactPlugin(), react({ compiler: true })]
+})
+```
+
+Here `mobxReactPlugin()` **must** come before `react()`. Both run in Vite's `pre` phase in the order they are listed, and if React Compiler runs first it compiles components before they are wrapped in `observer`, so they stop reacting to observables.
+
+With the Babel version of React Compiler through `@vitejs/plugin-react` and `@rolldown/plugin-babel`:
 
 ```ts
 import { defineConfig } from "vite"

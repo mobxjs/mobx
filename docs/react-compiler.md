@@ -46,7 +46,18 @@ export const TodoList = observer(function TodoList() {
 Setup:
 
 ```javascript
-// vite.config.ts
+// vite.config.ts, native React Compiler (oxc-transform-react)
+import { defineConfig } from "vite"
+import react from "@vitejs/plugin-react"
+import mobxReactPlugin from "mobx-react-plugin/vite"
+
+export default defineConfig({
+    plugins: [mobxReactPlugin(), react({ compiler: true })]
+})
+```
+
+```javascript
+// vite.config.ts, Babel version of React Compiler
 import { defineConfig } from "vite"
 import react, { reactCompilerPreset } from "@vitejs/plugin-react"
 import babel from "@rolldown/plugin-babel"
@@ -65,7 +76,7 @@ module.exports = {
 }
 ```
 
-The plugin must run before React Compiler. See the [package documentation](https://github.com/mobxjs/mobx/tree/main/packages/mobx-react-plugin) for other bundlers and options.
+The plugin must run before React Compiler, so list it first: with `react({ compiler: true })` listed before `mobxReactPlugin()`, components are compiled before they are wrapped in `observer` and stop reacting to observables. See the [package documentation](https://github.com/mobxjs/mobx/tree/main/packages/mobx-react-plugin) for other bundlers and options.
 
 ## Custom hooks
 
