@@ -132,8 +132,7 @@ export class ObservableMap<K = any, V = any>
             ))
             this.hasMap_.set(key, newEntry)
             newEntry.onBUOL = new Set([() => this.hasMap_.delete(key)])
-            // Run the cleanup even if only an unobserved computed read in a batch uses this entry
-            newEntry.isBeingObserved = true
+            newEntry.isKeyEntry_ = true
         }
 
         return entry.get()

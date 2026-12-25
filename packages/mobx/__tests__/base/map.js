@@ -1471,3 +1471,33 @@ test("key entries are cleaned up after a computed is read in an action", () => {
     disposer()
     expect(Array.from(x.hasMap_.keys())).toEqual([])
 })
+
+test("listeners on a map entry created by a computed in an action are paired", () => {
+    const x = map()
+    const value = mobx.computed(() => x.has("a"))
+    const events = []
+    const listen = () => {
+        mobx.onBecomeObserved(x, "a", () => events.push("observed"))
+        mobx.onBecomeUnobserved(x, "a", () => events.push("unobserved"))
+    }
+
+    // nothing observes the entry
+    mobx.runInAction(() => {
+        value.get()
+        listen()
+    })
+    expect(events).toEqual([])
+    expect(Array.from(x.hasMap_.keys())).toEqual([])
+
+    // a reaction starts to observe the cached computed
+    let disposer
+    mobx.runInAction(() => {
+        value.get()
+        listen()
+        disposer = autorun(() => value.get())
+    })
+    expect(events).toEqual(["observed"])
+    disposer()
+    expect(events).toEqual(["observed", "unobserved"])
+    expect(Array.from(x.hasMap_.keys())).toEqual([])
+})
