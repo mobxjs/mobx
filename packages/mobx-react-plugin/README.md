@@ -105,6 +105,8 @@ With the React Compiler built into `@vitejs/plugin-react`:
 plugins: [mobxReactPlugin(), react({ compiler: true })]
 ```
 
+On React 18, use `react({ compiler: { target: "18" } })` and install `react-compiler-runtime`.
+
 With React Compiler through `@vitejs/plugin-react` and `@rolldown/plugin-babel`:
 
 ```ts
