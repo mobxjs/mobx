@@ -46,18 +46,7 @@ export const TodoList = observer(function TodoList() {
 Setup:
 
 ```javascript
-// vite.config.ts, native React Compiler (oxc-transform-react)
-import { defineConfig } from "vite"
-import react from "@vitejs/plugin-react"
-import mobxReactPlugin from "mobx-react-plugin/vite"
-
-export default defineConfig({
-    plugins: [mobxReactPlugin(), react({ compiler: true })]
-})
-```
-
-```javascript
-// vite.config.ts, Babel version of React Compiler
+// vite.config.ts
 import { defineConfig } from "vite"
 import react, { reactCompilerPreset } from "@vitejs/plugin-react"
 import babel from "@rolldown/plugin-babel"
@@ -67,6 +56,8 @@ export default defineConfig({
     plugins: [mobxReactPlugin(), react(), babel({ presets: [reactCompilerPreset()] })]
 })
 ```
+
+With the React Compiler built into `@vitejs/plugin-react`, use `plugins: [mobxReactPlugin(), react({ compiler: true })]`.
 
 ```javascript
 // babel.config.js (React Native / Expo, webpack, ...)

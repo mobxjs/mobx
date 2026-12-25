@@ -99,19 +99,13 @@ export default defineConfig({
 
 This works with `@vitejs/plugin-react`, `@vitejs/plugin-react-swc` and `@vitejs/plugin-react-oxc`, with or without React Compiler.
 
-With the native React Compiler of `@vitejs/plugin-react` 6.1+ (the `compiler` option, which runs the Rust port of React Compiler from the `oxc-transform-react` package):
+With the React Compiler built into `@vitejs/plugin-react`:
 
 ```ts
-import { defineConfig } from "vite"
-import react from "@vitejs/plugin-react"
-import mobxReactPlugin from "mobx-react-plugin/vite"
-
-export default defineConfig({
-    plugins: [mobxReactPlugin(), react({ compiler: true })]
-})
+plugins: [mobxReactPlugin(), react({ compiler: true })]
 ```
 
-With the Babel version of React Compiler through `@vitejs/plugin-react` and `@rolldown/plugin-babel`:
+With React Compiler through `@vitejs/plugin-react` and `@rolldown/plugin-babel`:
 
 ```ts
 import { defineConfig } from "vite"
