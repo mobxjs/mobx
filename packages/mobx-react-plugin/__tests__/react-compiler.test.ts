@@ -1,4 +1,3 @@
-import { execFileSync } from "child_process"
 import { expectTransform, code, transform } from "./utils/transform"
 
 const reactCompiler = [
@@ -6,21 +5,9 @@ const reactCompiler = [
     { environment: { enableResetCacheOnSourceFileChanges: false } }
 ]
 
-// oxc-transform-react is ESM-only and Jest runs the tests as CommonJS, so it runs in its own process.
-const OXC_SCRIPT = `
-import { readFileSync } from "node:fs"
-import { transformSync } from "oxc-transform-react"
-const result = transformSync(process.argv[1], readFileSync(0, "utf8"), { jsx: "preserve" })
-if (result.errors.length > 0) throw new Error(JSON.stringify(result.errors))
-process.stdout.write(result.code)`
-
-function compileWithOxc(filename: string, source: string): string {
-    return execFileSync(process.execPath, ["--input-type=module", "-e", OXC_SCRIPT, filename], {
-        input: source,
-        encoding: "utf8",
-        cwd: __dirname
-    })
-}
+const { transformSync }: typeof import("oxc-transform-react") = (process as any)
+    .getBuiltinModule("module")
+    .createRequire(__filename)("oxc-transform-react")
 
 test("React Compiler listed after the plugin skips observed components and compiles the rest", () => {
     expectTransform(
@@ -65,7 +52,8 @@ export function useCounts() { const [offset] = useState(0); return [store.count,
 export function Pure({ value }) { "use memo"; return <div>{value}</div> }`,
         { filename }
     )
-    expect(compileWithOxc(filename, observed).replace(/\t/g, "  ").trimEnd()).toBe(code`
+    const { code: compiled } = transformSync(filename, observed, { jsx: "preserve" })
+    expect(compiled.replace(/\t/g, "  ").trimEnd()).toBe(code`
 import { c as _c } from "react/compiler-runtime";
 import { observer } from "mobx-react-lite";
 export const Counter = observer(function Counter() {
