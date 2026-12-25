@@ -656,6 +656,31 @@ test("compareStructural compares ArrayBuffer and DataView contents", () => {
     ).toBe(true)
     expect(mobx.compareStructural(spoofed("DataView", 1), spoofed("DataView", 2))).toBe(false)
 
+    // A spoofed buffer whose iterator throws still compares by keys, and a
+    // typed array spoofing the DataView tag keeps its enumerable properties
+    const throwingIterator = () => {
+        throw new Error("iterator called")
+    }
+    const spoofedBuffer = () => ({
+        value: 1,
+        [Symbol.toStringTag]: "ArrayBuffer",
+        [Symbol.iterator]: throwingIterator
+    })
+    expect(mobx.compareStructural(spoofedBuffer(), spoofedBuffer())).toBe(true)
+    const spoofedView = value => {
+        const typed = new Uint8Array([1])
+        Object.defineProperty(typed, Symbol.toStringTag, { value: "DataView" })
+        typed.value = value
+        return typed
+    }
+    expect(mobx.compareStructural(spoofedView(1), spoofedView(2))).toBe(false)
+
+    // Own properties shadowing DataView metadata do not affect comparison
+    const shadowed = view([1, 2], 0)
+    Object.defineProperty(shadowed, "byteLength", { value: 1 })
+    expect(mobx.compareStructural(shadowed, view([1], 0))).toBe(false)
+    expect(mobx.compareStructural(shadowed, view([1, 2], 0))).toBe(true)
+
     if (typeof structuredClone === "function") {
         const detached = buffer([1, 2])
         const detachedView = new DataView(detached)

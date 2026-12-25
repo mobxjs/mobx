@@ -29,22 +29,88 @@ function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
     return true
 }
 
+// Native brand checks via prototype getters: a spoofed Symbol.toStringTag
+// cannot fake these, own properties shadowing buffer/byteOffset/byteLength
+// are bypassed, and checking the brand runs no user code (no iterator or
+// getter traps on the compared values).
+const arrayBufferByteLength =
+    typeof ArrayBuffer !== "undefined"
+        ? Object.getOwnPropertyDescriptor(ArrayBuffer.prototype, "byteLength")!.get!
+        : undefined
+const sharedArrayBufferByteLength =
+    typeof SharedArrayBuffer !== "undefined"
+        ? Object.getOwnPropertyDescriptor(SharedArrayBuffer.prototype, "byteLength")!.get!
+        : undefined
+const dataViewBuffer =
+    typeof DataView !== "undefined"
+        ? Object.getOwnPropertyDescriptor(DataView.prototype, "buffer")!.get!
+        : undefined
+const dataViewByteOffset =
+    typeof DataView !== "undefined"
+        ? Object.getOwnPropertyDescriptor(DataView.prototype, "byteOffset")!.get!
+        : undefined
+const dataViewByteLength =
+    typeof DataView !== "undefined"
+        ? Object.getOwnPropertyDescriptor(DataView.prototype, "byteLength")!.get!
+        : undefined
+
+function isNativeBuffer(value: any): boolean {
+    try {
+        if (arrayBufferByteLength) {
+            arrayBufferByteLength.call(value)
+            return true
+        }
+    } catch (e) {
+        // Not an ArrayBuffer; fall through to the SharedArrayBuffer check
+    }
+    try {
+        if (sharedArrayBufferByteLength) {
+            sharedArrayBufferByteLength.call(value)
+            return true
+        }
+    } catch (e) {
+        // Not a SharedArrayBuffer either
+    }
+    return false
+}
+
 // Returns undefined for values that only carry a buffer's Symbol.toStringTag:
 // those are ordinary objects and fall through to the key comparison below.
 function equalBuffers(a: any, b: any): boolean | undefined {
-    let aBytes: Uint8Array
-    let bBytes: Uint8Array
+    if (!isNativeBuffer(a) || !isNativeBuffer(b)) {
+        return undefined
+    }
     try {
-        aBytes = new Uint8Array(a)
-        bBytes = new Uint8Array(b)
+        return equalBytes(new Uint8Array(a), new Uint8Array(b))
     } catch (e) {
         // A detached buffer cannot be read, so distinct values are unequal
         return false
     }
-    if (aBytes.buffer !== a || bBytes.buffer !== b) {
+}
+
+// Same contract as equalBuffers: undefined means "not both native DataViews"
+// (a typed array can spoof the DataView tag), so compare keys instead.
+function equalDataViews(a: any, b: any): boolean | undefined {
+    if (!dataViewBuffer || !dataViewByteOffset || !dataViewByteLength) {
         return undefined
     }
-    return equalBytes(aBytes, bBytes)
+    let aBuffer: ArrayBufferLike
+    let bBuffer: ArrayBufferLike
+    try {
+        aBuffer = dataViewBuffer.call(a)
+        bBuffer = dataViewBuffer.call(b)
+    } catch (e) {
+        return undefined
+    }
+    try {
+        return equalBytes(
+            new Uint8Array(aBuffer, dataViewByteOffset.call(a), dataViewByteLength.call(a)),
+            new Uint8Array(bBuffer, dataViewByteOffset.call(b), dataViewByteLength.call(b))
+        )
+    } catch (e) {
+        // A view over a detached buffer cannot be read
+        return false
+    }
 }
 
 // Copied from https://github.com/jashkenas/underscore/blob/5c237a7c682fb68fd5378203f0bf22dce1624854/underscore.js#L1186-L1289
@@ -107,19 +173,13 @@ function eq(a: any, b: any, depth: number, aStack?: any[], bStack?: any[]) {
             }
             break
         }
-        case "[object DataView]":
-            if (ArrayBuffer.isView(a) && ArrayBuffer.isView(b)) {
-                try {
-                    return equalBytes(
-                        new Uint8Array(a.buffer, a.byteOffset, a.byteLength),
-                        new Uint8Array(b.buffer, b.byteOffset, b.byteLength)
-                    )
-                } catch (e) {
-                    // A view over a detached buffer cannot be read
-                    return false
-                }
+        case "[object DataView]": {
+            const result = equalDataViews(a, b)
+            if (result !== undefined) {
+                return result
             }
             break
+        }
         case "[object Symbol]":
             return (
                 typeof Symbol !== "undefined" && Symbol.valueOf.call(a) === Symbol.valueOf.call(b)
