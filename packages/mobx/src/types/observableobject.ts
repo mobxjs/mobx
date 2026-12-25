@@ -266,7 +266,10 @@ export class ObservableObjectAdministration
                 false
             )
             this.pendingKeys_.set(key, entry)
-            entry.onBUOL = new Set([() => this.pendingKeys_?.delete(key)])
+            entry.onBUOL = new Set([
+                // this can run again after another listener threw, keep a newer entry then
+                () => this.pendingKeys_?.get(key) === entry && this.pendingKeys_?.delete(key)
+            ])
             entry.isKeyEntry_ = true
         }
         return entry.get()

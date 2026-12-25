@@ -600,6 +600,31 @@ test("pending keys are cleaned up after a computed is read in an action", () => 
     expect(pendingKeys()).toEqual([])
 })
 
+test("a new pending key entry survives a cleanup that is repeated after an error", () => {
+    const x = observable({})
+    const box = mobx.observable.box(0)
+    const stopKey = autorun(() => has(x, "a"))
+    const stopBox = autorun(() => box.get())
+    const stopListening = mobx.onBecomeUnobserved(box, () => {
+        throw new Error("Oops")
+    })
+    expect(() =>
+        mobx.runInAction(() => {
+            stopKey()
+            stopBox()
+        })
+    ).toThrow("Oops")
+    stopListening()
+
+    const events = []
+    const disposer = autorun(() => {
+        events.push(has(x, "a"))
+    })
+    set(x, "a", 1)
+    expect(events).toEqual([false, true])
+    disposer()
+})
+
 test("keys(set)", () => {
     const todos = observable.set([1])
     const snapshots = []

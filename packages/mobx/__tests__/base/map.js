@@ -1501,3 +1501,28 @@ test("listeners on a map entry created by a computed in an action are paired", (
     expect(events).toEqual(["observed", "unobserved"])
     expect(Array.from(x.hasMap_.keys())).toEqual([])
 })
+
+test("a new map entry survives a cleanup that is repeated after an error", () => {
+    const x = map()
+    const box = mobx.observable.box(0)
+    const stopKey = autorun(() => x.has("a"))
+    const stopBox = autorun(() => box.get())
+    const stopListening = mobx.onBecomeUnobserved(box, () => {
+        throw new Error("Oops")
+    })
+    expect(() =>
+        mobx.runInAction(() => {
+            stopKey()
+            stopBox()
+        })
+    ).toThrow("Oops")
+    stopListening()
+
+    const events = []
+    const disposer = autorun(() => {
+        events.push(x.has("a"))
+    })
+    x.set("a", 1)
+    expect(events).toEqual([false, true])
+    disposer()
+})
