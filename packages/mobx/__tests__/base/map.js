@@ -1532,6 +1532,23 @@ test("iterating calls get() and has() overridden in a subclass", () => {
     expect(Array.from(new FilteredMap(data).values())).toEqual([undefined, 2])
 })
 
+test("iterating calls get() and has() patched on the prototype", () => {
+    const map = mobx.observable.map({ a: 1, b: 2 })
+    const get = jest
+        .spyOn(mobx.ObservableMap.prototype, "get")
+        .mockImplementation(key => `get ${key}`)
+    expect(Array.from(map.values())).toEqual(["get a", "get b"])
+    get.mockRestore()
+
+    const has = jest
+        .spyOn(mobx.ObservableMap.prototype, "has")
+        .mockImplementation(key => key !== "a")
+    expect(Array.from(map.values())).toEqual([undefined, 2])
+    has.mockRestore()
+
+    expect(Array.from(map.values())).toEqual([1, 2])
+})
+
 test("iteration survives replace() and dehances values", () => {
     const map = mobx.observable.map({ a: 1, b: 2, c: 3 })
     mobx._interceptReads(map, value => value && value * 10)
