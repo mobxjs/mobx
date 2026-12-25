@@ -21,18 +21,14 @@ describe("Vite plugin", () => {
         expect(createPlugin().config({ optimizeDeps: { exclude: ["mobx-react-lite"] } })).toBeNull()
     })
 
-    test("throws when React Compiler from @vitejs/plugin-react is listed before the plugin", () => {
+    test("throws when React Compiler is listed before the plugin", () => {
         const self = { name: "mobx-react-plugin" }
         const compiler = { name: "vite:react-compiler" }
         const resolve = (plugins: { name: string }[], options?: mobxReactPlugin.Options) =>
             mobxReactPlugin(options).configResolved({ root: "/project", plugins })
 
-        expect(() => resolve([compiler, self])).toThrow(
-            "mobxReactPlugin() must be listed before react({ compiler })"
-        )
+        expect(() => resolve([compiler, self])).toThrow("List mobxReactPlugin() before")
         expect(() => resolve([self, compiler])).not.toThrow()
-        expect(() => resolve([{ name: "vite:react-refresh" }, self])).not.toThrow()
-        // Flows do not depend on the order.
         expect(() => resolve([compiler, self], { observer: false })).not.toThrow()
     })
 

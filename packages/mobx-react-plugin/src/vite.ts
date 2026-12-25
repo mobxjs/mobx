@@ -8,9 +8,6 @@ import { neededTransforms, TS_FILE_RE } from "./precheck"
 import { OBSERVER_SOURCE } from "./transform"
 
 const DEFAULT_INCLUDE = /\.[cm]?[jt]sx?$/
-const PLUGIN_NAME = "mobx-react-plugin"
-// The Oxc React Compiler plugin `@vitejs/plugin-react` adds for `react({ compiler: ... })`.
-const REACT_COMPILER_PLUGIN_NAME = "vite:react-compiler"
 // Babel accepts `false`, the typings do not.
 const NO_INPUT_SOURCE_MAP = false as unknown as TransformOptions["inputSourceMap"]
 
@@ -36,7 +33,7 @@ function mobxReactPlugin(options: mobxReactPlugin.Options = {}): mobxReactPlugin
     let root = process.cwd()
 
     return {
-        name: PLUGIN_NAME,
+        name: "mobx-react-plugin",
         enforce: "pre",
         config(userConfig) {
             if (
@@ -49,15 +46,15 @@ function mobxReactPlugin(options: mobxReactPlugin.Options = {}): mobxReactPlugin
         },
         configResolved(config) {
             root = config.root
-            if (normalized.observer === null || !config.plugins) {
-                return
-            }
-            // Both plugins are `enforce: "pre"`, so the `plugins` array decides which runs first.
-            const names = config.plugins.map(plugin => plugin.name)
-            const compilerIndex = names.indexOf(REACT_COMPILER_PLUGIN_NAME)
-            if (compilerIndex !== -1 && compilerIndex < names.indexOf(PLUGIN_NAME)) {
+            const names = config.plugins?.map(plugin => plugin.name) ?? []
+            const compiler = names.indexOf("vite:react-compiler")
+            if (
+                normalized.observer &&
+                compiler !== -1 &&
+                compiler < names.indexOf("mobx-react-plugin")
+            ) {
                 throw new Error(
-                    `[mobx-react-plugin] mobxReactPlugin() must be listed before react({ compiler }) in the Vite "plugins" array. Otherwise React Compiler memoizes components before they are wrapped in observer, and they stop reacting to observables.`
+                    `[mobx-react-plugin] List mobxReactPlugin() before react({ compiler }) in the Vite "plugins" array.`
                 )
             }
         },
