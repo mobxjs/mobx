@@ -111,8 +111,6 @@ export default defineConfig({
 })
 ```
 
-Here `mobxReactPlugin()` **must** come before `react()`. Both run in Vite's `pre` phase in the order they are listed, and if React Compiler runs first it compiles components before they are wrapped in `observer`, so they stop reacting to observables.
-
 With the Babel version of React Compiler through `@vitejs/plugin-react` and `@rolldown/plugin-babel`:
 
 ```ts

@@ -76,7 +76,7 @@ module.exports = {
 }
 ```
 
-The plugin must run before React Compiler, so list it first: with `react({ compiler: true })` listed before `mobxReactPlugin()`, components are compiled before they are wrapped in `observer` and stop reacting to observables. See the [package documentation](https://github.com/mobxjs/mobx/tree/main/packages/mobx-react-plugin) for other bundlers and options.
+The plugin must run before React Compiler. See the [package documentation](https://github.com/mobxjs/mobx/tree/main/packages/mobx-react-plugin) for other bundlers and options.
 
 ## Custom hooks
 
