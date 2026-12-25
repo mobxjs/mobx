@@ -5,7 +5,7 @@ const reactCompiler = [
     { environment: { enableResetCacheOnSourceFileChanges: false } }
 ]
 
-const { transformSync }: typeof import("oxc-transform-react") = (process as any)
+const { transformSync }: typeof import("oxc-transform-react") = process
     .getBuiltinModule("module")
     .createRequire(__filename)("oxc-transform-react")
 
