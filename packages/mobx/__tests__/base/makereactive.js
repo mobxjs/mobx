@@ -633,6 +633,20 @@ test("structural collections", () => {
     }).toThrow("observableStruct should not be used with observable values")
 })
 
+test("compareStructural compares ArrayBuffer and DataView contents", () => {
+    const buffer = bytes => new Uint8Array(bytes).buffer
+    expect(mobx.compareStructural(buffer([1, 2]), buffer([1, 2]))).toBe(true)
+    expect(mobx.compareStructural(buffer([1, 2]), buffer([1, 3]))).toBe(false)
+    expect(mobx.compareStructural(buffer([1, 2]), buffer([1, 2, 3]))).toBe(false)
+    expect(mobx.compareStructural({ buf: buffer([1]) }, { buf: buffer([2]) })).toBe(false)
+
+    const view = (bytes, offset, length) =>
+        new DataView(new Uint8Array(bytes).buffer, offset, length)
+    expect(mobx.compareStructural(view([9, 1, 2], 1), view([8, 1, 2], 1))).toBe(true)
+    expect(mobx.compareStructural(view([9, 1, 2], 1), view([9, 1, 3], 1))).toBe(false)
+    expect(mobx.compareStructural(view([1, 2], 0, 1), view([1, 2], 0, 2))).toBe(false)
+})
+
 test("jest is behaving correctly", () => {
     const symbol = Symbol("test")
     const a = []

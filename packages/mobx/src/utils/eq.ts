@@ -17,6 +17,18 @@ export function deepEqual(a: any, b: any, depth: number = -1): boolean {
     return eq(a, b, depth)
 }
 
+function equalBytes(a: Uint8Array, b: Uint8Array): boolean {
+    if (a.byteLength !== b.byteLength) {
+        return false
+    }
+    for (let i = 0; i < a.byteLength; i++) {
+        if (a[i] !== b[i]) {
+            return false
+        }
+    }
+    return true
+}
+
 // Copied from https://github.com/jashkenas/underscore/blob/5c237a7c682fb68fd5378203f0bf22dce1624854/underscore.js#L1186-L1289
 // Modified: "Deep compare objects" part to iterate over keys in forward order instead of reverse order.
 //
@@ -68,6 +80,15 @@ function eq(a: any, b: any, depth: number, aStack?: any[], bStack?: any[]) {
             // millisecond representations. Note that invalid dates with millisecond representations
             // of `NaN` are not equivalent.
             return +a === +b
+        case "[object ArrayBuffer]":
+        case "[object SharedArrayBuffer]":
+            // Buffers have no enumerable keys, so compare their bytes
+            return equalBytes(new Uint8Array(a), new Uint8Array(b))
+        case "[object DataView]":
+            return equalBytes(
+                new Uint8Array(a.buffer, a.byteOffset, a.byteLength),
+                new Uint8Array(b.buffer, b.byteOffset, b.byteLength)
+            )
         case "[object Symbol]":
             return (
                 typeof Symbol !== "undefined" && Symbol.valueOf.call(a) === Symbol.valueOf.call(b)
