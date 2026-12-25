@@ -57,6 +57,8 @@ export default defineConfig({
 })
 ```
 
+With the React Compiler built into `@vitejs/plugin-react`, use `plugins: [mobxReactPlugin(), react({ compiler: true })]`. On React 18, pass `compiler: { target: "18" }` and install `react-compiler-runtime`.
+
 ```javascript
 // babel.config.js (React Native / Expo, webpack, ...)
 module.exports = {

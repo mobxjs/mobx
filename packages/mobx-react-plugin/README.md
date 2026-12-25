@@ -99,6 +99,14 @@ export default defineConfig({
 
 This works with `@vitejs/plugin-react`, `@vitejs/plugin-react-swc` and `@vitejs/plugin-react-oxc`, with or without React Compiler.
 
+With the React Compiler built into `@vitejs/plugin-react`:
+
+```ts
+plugins: [mobxReactPlugin(), react({ compiler: true })]
+```
+
+On React 18, use `react({ compiler: { target: "18" } })` and install `react-compiler-runtime`.
+
 With React Compiler through `@vitejs/plugin-react` and `@rolldown/plugin-babel`:
 
 ```ts
