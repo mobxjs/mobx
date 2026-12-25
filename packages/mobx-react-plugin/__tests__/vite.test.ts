@@ -21,6 +21,17 @@ describe("Vite plugin", () => {
         expect(createPlugin().config({ optimizeDeps: { exclude: ["mobx-react-lite"] } })).toBeNull()
     })
 
+    test("throws when React Compiler is listed before the plugin", () => {
+        const self = { name: "mobx-react-plugin" }
+        const compiler = { name: "vite:react-compiler" }
+        const resolve = (plugins: { name: string }[], options?: mobxReactPlugin.Options) =>
+            mobxReactPlugin(options).configResolved({ root: "/project", plugins })
+
+        expect(() => resolve([compiler, self])).toThrow("List mobxReactPlugin() before")
+        expect(() => resolve([self, compiler])).not.toThrow()
+        expect(() => resolve([compiler, self], { observer: false })).not.toThrow()
+    })
+
     test("transforms tsx and jsx files and provides a source map", async () => {
         const plugin = createPlugin()
         const result = await plugin.transform(COMPONENT, "/project/src/App.tsx?v=123")
