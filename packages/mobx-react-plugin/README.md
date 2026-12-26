@@ -274,6 +274,8 @@ Only methods MobX will actually turn into flows are converted:
 
 The plugin skips methods without `await`, methods using `for await` or `await using`, static and private methods, arrow function properties (a generator would rebind `this`), classes whose MobX call cannot be analyzed statically (for example `makeAutoObservable(this, overrides)` with a variable), `observable()`, `extendObservable` and `useLocalObservable`. Only the method's own `await`s are replaced. Nested `async` callbacks and existing `runInAction` calls are untouched.
 
+An explicit `flow` or `flowBound` annotation or decorator requires a generator. If the method uses `await using`, the plugin reports a build error. Move resource handling into a separate async helper and await it from the flow, or remove the flow annotation.
+
 Set `flow: false` to disable this.
 
 ## React Compiler
