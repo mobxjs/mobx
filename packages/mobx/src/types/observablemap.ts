@@ -131,7 +131,11 @@ export class ObservableMap<K = any, V = any>
                 false
             ))
             this.hasMap_.set(key, newEntry)
-            newEntry.onBUOL = new Set([() => this.hasMap_.delete(key)])
+            newEntry.onBUOL = new Set([
+                // this can run again after another listener threw, keep a newer entry then
+                () => this.hasMap_.get(key) === newEntry && this.hasMap_.delete(key)
+            ])
+            newEntry.isKeyEntry_ = true
         }
 
         return entry.get()

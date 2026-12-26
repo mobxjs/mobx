@@ -24,6 +24,7 @@ export interface IObservable extends IDepTreeNode {
     isBeingObserved: boolean
 
     lowestObserverState_: IDerivationState_ // Used to avoid redundant propagations
+    isKeyEntry_?: boolean
     isPendingUnobservation: boolean // Used to push itself to global.pendingUnobservations at most once per batch.
 
     observers_: Set<IDerivation> | null
@@ -139,6 +140,10 @@ function runPendingUnobservations() {
                     // if this observable had reactive observers, trigger the hooks
                     observable.isBeingObserved = false
                     observable.onBUO()
+                } else if (observable.isKeyEntry_) {
+                    // only an unobserved computed used this entry. Remove it, without
+                    // calling the listeners of a user, who never saw it become observed
+                    observable.onBUOL!.values().next().value!()
                 }
                 if (observable instanceof ComputedValue) {
                     // computed values are automatically teared down when the last observer leaves

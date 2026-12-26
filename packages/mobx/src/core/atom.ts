@@ -24,7 +24,8 @@ export interface IAtom extends IObservable {
 const enum AtomFlags {
     isBeingObserved = 0b001,
     isPendingUnobservation = 0b010,
-    diffValue = 0b100
+    diffValue = 0b100,
+    isKeyEntry = 0b1000
 }
 
 export class Atom implements IAtom {
@@ -61,6 +62,15 @@ export class Atom implements IAtom {
     }
     set diffValue(newValue: 0 | 1) {
         this.flags_ = setFlag(this.flags_, AtomFlags.diffValue, newValue === 1 ? true : false)
+    }
+
+    // Set for the entries that maps and objects keep per looked up key,
+    // their first onBUOL listener removes them
+    get isKeyEntry_(): boolean {
+        return getFlag(this.flags_, AtomFlags.isKeyEntry)
+    }
+    set isKeyEntry_(newValue: boolean) {
+        this.flags_ = setFlag(this.flags_, AtomFlags.isKeyEntry, newValue)
     }
 
     // onBecomeObservedListeners
