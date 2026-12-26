@@ -168,6 +168,29 @@ test("intercept property additions", () => {
     expect(m.isObservableProp(a, "c")).toBe(true)
 })
 
+test("intercept property removal that deletes and re-adds the property", () => {
+    const a = m.observable({ b: 1 })
+    const values = []
+    const d = m.autorun(() => values.push(a.b))
+
+    let once = false
+    intercept(a, change => {
+        if (change.type === "remove" && !once) {
+            once = true
+            delete a.b
+            a.b = 9
+        }
+        return change
+    })
+
+    delete a.b
+    expect("b" in a).toBe(false)
+    // toEqual would ignore a missing trailing undefined
+    expect(values).toStrictEqual([1, undefined, 9, undefined])
+
+    d()
+})
+
 test("intercept map", () => {
     const a = m.observable.map({
         b: 3
