@@ -90,7 +90,11 @@ function create(context) {
                     const annotationList =
                         keys.map(key => `${key}: ${autofixAnnotation}`).join(", ") + ","
                     if (!secondArg) {
-                        return fixer.insertTextAfter(firstArg, `, { ${annotationList} }`)
+                        // The argument's range excludes wrapping parentheses. Insert before
+                        // the call's closing parenthesis or its trailing comma.
+                        const last = sourceCode.getLastToken(makeObservable, 1)
+                        const end = last.value === "," ? sourceCode.getTokenBefore(last) : last
+                        return fixer.insertTextAfter(end, `, { ${annotationList} }`)
                     } else {
                         const openingBracket = sourceCode.getFirstToken(secondArg)
                         return fixer.insertTextAfter(openingBracket, ` ${annotationList} `)
