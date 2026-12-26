@@ -825,6 +825,83 @@ test("an onError handler that throws keeps the first error when unobserving thro
     d1()
 })
 
+test("a failed first autorun run keeps the handler error when unobserving throws", () => {
+    const b = mobx.observable.box(1)
+    const calls = []
+    let unobserveCalls = 0
+    mobx.onBecomeUnobserved(b, () => {
+        unobserveCalls++
+        throw new Error("unobserve")
+    })
+
+    expect(() =>
+        mobx.autorun(
+            () => {
+                b.get()
+                throw new Error("body")
+            },
+            {
+                onError(e) {
+                    calls.push(e.message)
+                    throw new Error(`handled ${e.message}`)
+                }
+            }
+        )
+    ).toThrow("handled body")
+    expect(calls).toEqual(["body"])
+    expect(unobserveCalls).toBe(1)
+    // the throwing listener leaves its entry in the pending list until the next batch ends
+    expect(mobx._getGlobalState().pendingUnobservations.length).toBe(1)
+
+    // the failed subscription was cleared, so later writes are inert
+    expect(() => b.set(2)).not.toThrow()
+    expect(calls).toEqual(["body"])
+
+    mobx.transaction(() => {})
+    checkGlobalState()
+})
+
+test("a failed first reaction run keeps the handler error when unobserving throws", () => {
+    const b = mobx.observable.box(1)
+    const calls = []
+    let effectRuns = 0
+    let unobserveCalls = 0
+    mobx.onBecomeUnobserved(b, () => {
+        unobserveCalls++
+        throw new Error("unobserve")
+    })
+
+    expect(() =>
+        mobx.reaction(
+            () => b.get(),
+            () => {
+                effectRuns++
+                throw new Error("effect")
+            },
+            {
+                fireImmediately: true,
+                onError(e) {
+                    calls.push(e.message)
+                    throw new Error(`handled ${e.message}`)
+                }
+            }
+        )
+    ).toThrow("handled effect")
+    expect(calls).toEqual(["effect"])
+    expect(effectRuns).toBe(1)
+    expect(unobserveCalls).toBe(1)
+    // the throwing listener leaves its entry in the pending list until the next batch ends
+    expect(mobx._getGlobalState().pendingUnobservations.length).toBe(1)
+
+    // the failed subscription was cleared, so later writes are inert
+    expect(() => b.set(2)).not.toThrow()
+    expect(effectRuns).toBe(1)
+    expect(calls).toEqual(["effect"])
+
+    mobx.transaction(() => {})
+    checkGlobalState()
+})
+
 test("an onError handler that throws runs once and its error is rethrown as is", () => {
     const a = mobx.observable.box(1)
     const calls = []
@@ -845,6 +922,486 @@ test("an onError handler that throws runs once and its error is rethrown as is",
     checkGlobalState()
 
     d()
+})
+
+test("a reaction onError handler that throws runs once for effect errors", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    const d = mobx.reaction(
+        () => a.get(),
+        () => {
+            throw new Error("effect")
+        },
+        {
+            onError(e) {
+                calls.push(e.message)
+                throw new Error(`handled ${e.message}`)
+            }
+        }
+    )
+
+    expect(() => a.set(2)).toThrow(new Error("handled effect"))
+    expect(calls).toEqual(["effect"])
+    checkGlobalState()
+
+    expect(() => a.set(3)).toThrow(new Error("handled effect"))
+    expect(calls).toEqual(["effect", "effect"])
+    checkGlobalState()
+
+    d()
+})
+
+test("a throwing reaction onError handler runs once on the fireImmediately effect error", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    expect(() =>
+        mobx.reaction(
+            () => a.get(),
+            () => {
+                throw new Error("effect")
+            },
+            {
+                fireImmediately: true,
+                onError(e) {
+                    calls.push(e.message)
+                    throw new Error(`handled ${e.message}`)
+                }
+            }
+        )
+    ).toThrow(new Error("handled effect"))
+    expect(calls).toEqual(["effect"])
+    checkGlobalState()
+})
+
+test("a failed first fireImmediately reaction run releases its subscription", () => {
+    const a = mobx.observable.box(1)
+    const ac = new AbortController()
+    const calls = []
+    expect(() =>
+        mobx.reaction(
+            () => a.get(),
+            () => {
+                throw new Error("effect")
+            },
+            {
+                fireImmediately: true,
+                signal: ac.signal,
+                onError(e) {
+                    calls.push(e.message)
+                    if (e.message === "effect") throw new Error("handled effect")
+                }
+            }
+        )
+    ).toThrow(new Error("handled effect"))
+    expect(calls).toEqual(["effect"])
+
+    a.set(2)
+    expect(calls).toEqual(["effect"])
+    ac.abort()
+    a.set(3)
+    expect(calls).toEqual(["effect"])
+    checkGlobalState()
+})
+
+test("a failed first autorun run releases its subscription", () => {
+    const a = mobx.observable.box(1)
+    const runs = []
+    expect(() =>
+        mobx.autorun(
+            () => {
+                runs.push(a.get())
+                if (a.get() === 1) throw new Error("view")
+            },
+            {
+                onError(e) {
+                    if (e.message === "view") throw new Error("handled view")
+                }
+            }
+        )
+    ).toThrow(new Error("handled view"))
+    expect(runs).toEqual([1])
+
+    a.set(2)
+    expect(runs).toEqual([1])
+    checkGlobalState()
+})
+
+test("a throwing reaction onError handler runs once inside runInAction", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    const d = mobx.reaction(
+        () => a.get(),
+        () => {
+            throw new Error("effect")
+        },
+        {
+            onError(e) {
+                calls.push(e.message)
+                throw new Error(`handled ${e.message}`)
+            }
+        }
+    )
+
+    expect(() =>
+        mobx.runInAction(() => {
+            a.set(2)
+        })
+    ).toThrow(new Error("handled effect"))
+    expect(calls).toEqual(["effect"])
+    checkGlobalState()
+
+    d()
+})
+
+test("a failed first fireImmediately run inside runInAction releases its subscription", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    let effectRuns = 0
+    expect(() =>
+        mobx.runInAction(() => {
+            mobx.reaction(
+                () => a.get(),
+                () => {
+                    effectRuns++
+                    throw new Error("effect")
+                },
+                {
+                    fireImmediately: true,
+                    onError(e) {
+                        calls.push(e.message)
+                        if (e.message === "effect") throw new Error("handled effect")
+                    }
+                }
+            )
+        })
+    ).toThrow(new Error("handled effect"))
+    expect(calls).toEqual(["effect"])
+    expect(effectRuns).toBe(1)
+
+    a.set(2)
+    expect(calls).toEqual(["effect"])
+    expect(effectRuns).toBe(1)
+    checkGlobalState()
+})
+
+test("a failed first autorun run inside runInAction releases its subscription", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    let viewRuns = 0
+    expect(() =>
+        mobx.runInAction(() => {
+            mobx.autorun(
+                () => {
+                    viewRuns++
+                    a.get()
+                    throw new Error("view")
+                },
+                {
+                    onError(e) {
+                        calls.push(e.message)
+                        if (e.message === "view") throw new Error("handled view")
+                    }
+                }
+            )
+        })
+    ).toThrow(new Error("handled view"))
+    expect(calls).toEqual(["view"])
+    expect(viewRuns).toBe(1)
+
+    a.set(2)
+    expect(calls).toEqual(["view"])
+    expect(viewRuns).toBe(1)
+    checkGlobalState()
+})
+
+test("a deferred first reaction run is disposed when the inner endBatch throws", () => {
+    const a = mobx.observable.box(1)
+    const b = mobx.observable.box(1)
+    const calls = []
+    let effectRuns = 0
+    let unobserveCalls = 0
+    mobx.onBecomeUnobserved(b, () => {
+        unobserveCalls++
+        throw new Error("unobserve")
+    })
+    const dB = mobx.autorun(() => b.get())
+
+    expect(() =>
+        mobx.runInAction(() => {
+            mobx.reaction(
+                () => a.get(),
+                () => {
+                    effectRuns++
+                    dB()
+                },
+                {
+                    fireImmediately: true,
+                    onError(e) {
+                        calls.push(e.message)
+                    }
+                }
+            )
+        })
+    ).toThrow("unobserve")
+    expect(effectRuns).toBe(1)
+    expect(unobserveCalls).toBe(1)
+    expect(calls).toEqual([])
+    checkGlobalState()
+
+    // the deferred reaction was disposed, so later writes are inert
+    expect(() => a.set(2)).not.toThrow()
+    expect(effectRuns).toBe(1)
+    expect(calls).toEqual([])
+    checkGlobalState()
+})
+
+test("a deferred first autorun run is disposed when the inner endBatch throws", () => {
+    const a = mobx.observable.box(1)
+    const b = mobx.observable.box(1)
+    let viewRuns = 0
+    let unobserveCalls = 0
+    mobx.onBecomeUnobserved(b, () => {
+        unobserveCalls++
+        throw new Error("unobserve")
+    })
+    const dB = mobx.autorun(() => b.get())
+
+    expect(() =>
+        mobx.runInAction(() => {
+            mobx.autorun(() => {
+                viewRuns++
+                a.get()
+                dB()
+            })
+        })
+    ).toThrow("unobserve")
+    expect(viewRuns).toBe(1)
+    expect(unobserveCalls).toBe(1)
+    checkGlobalState()
+
+    // the deferred autorun was disposed, so later writes are inert
+    expect(() => a.set(2)).not.toThrow()
+    expect(viewRuns).toBe(1)
+    checkGlobalState()
+})
+
+test("a throwing reaction onError handler runs once with a synchronous scheduler", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    const d = mobx.reaction(
+        () => a.get(),
+        () => {
+            throw new Error("effect")
+        },
+        {
+            scheduler: run => run(),
+            onError(e) {
+                calls.push(e.message)
+                throw new Error(`handled ${e.message}`)
+            }
+        }
+    )
+
+    expect(() => a.set(2)).toThrow(new Error("handled effect"))
+    expect(calls).toEqual(["effect"])
+    checkGlobalState()
+
+    d()
+})
+
+test("a throwing reaction onError handler runs once and a scheduler error still reaches onError", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    let replaceError = false
+    const d = mobx.reaction(
+        () => a.get(),
+        () => {
+            throw new Error("effect")
+        },
+        {
+            scheduler: run => {
+                try {
+                    run()
+                } catch (e) {
+                    throw replaceError ? new Error("scheduler") : e
+                }
+            },
+            onError(e) {
+                calls.push(e.message)
+                throw new Error(`handled ${e.message}`)
+            }
+        }
+    )
+
+    expect(() => a.set(2)).toThrow(new Error("handled effect"))
+    expect(calls).toEqual(["effect"])
+    checkGlobalState()
+
+    replaceError = true
+    expect(() => a.set(3)).toThrow(new Error("handled scheduler"))
+    expect(calls).toEqual(["effect", "effect", "scheduler"])
+    checkGlobalState()
+
+    d()
+})
+
+test("a reaction onError handler that rethrows the effect error is called once", () => {
+    const a = mobx.observable.box(1)
+    const error = new Error("effect")
+    const calls = []
+    const d = mobx.reaction(
+        () => a.get(),
+        () => {
+            throw error
+        },
+        {
+            onError(e) {
+                calls.push(e)
+                throw e
+            }
+        }
+    )
+
+    let thrown
+    try {
+        a.set(2)
+    } catch (e) {
+        thrown = e
+    }
+    expect(thrown).toBe(error)
+    expect(calls.length).toBe(1)
+    expect(calls[0]).toBe(error)
+    checkGlobalState()
+
+    d()
+})
+
+test("a reaction releases a handler error after propagation", () => {
+    const a = mobx.observable.box(1)
+    const payload = { marker: "sync-effect-payload" }
+    const d = mobx.reaction(
+        () => a.get(),
+        () => {
+            throw new Error("effect")
+        },
+        {
+            onError() {
+                throw payload
+            }
+        }
+    )
+
+    let thrown
+    try {
+        a.set(2)
+    } catch (e) {
+        thrown = e
+    }
+    expect(thrown).toBe(payload)
+    expect(d[$mobx].errorReportError_).toBeUndefined()
+    expect(d[$mobx].errorReportThrew_).toBe(false)
+    checkGlobalState()
+
+    d()
+})
+
+test("an asynchronous reaction run and standalone track do not retain a handler error", () => {
+    const a = mobx.observable.box(1)
+    const payload = { marker: "async-effect-payload" }
+    let run
+    const d = mobx.reaction(
+        () => a.get(),
+        () => {
+            throw new Error("effect")
+        },
+        {
+            scheduler: callback => {
+                run = callback
+            },
+            onError() {
+                throw payload
+            }
+        }
+    )
+    a.set(2)
+    let thrown
+    try {
+        run()
+    } catch (e) {
+        thrown = e
+    }
+    expect(thrown).toBe(payload)
+    expect(d[$mobx].errorReportError_).toBeUndefined()
+    expect(d[$mobx].errorReportThrew_).toBe(false)
+    checkGlobalState()
+    d()
+
+    const trackPayload = { marker: "track-payload" }
+    const reaction = new mobx.Reaction(
+        "standalone",
+        () => {},
+        () => {
+            throw trackPayload
+        }
+    )
+    let trackThrown
+    try {
+        reaction.track(() => {
+            throw new Error("expr")
+        })
+    } catch (e) {
+        trackThrown = e
+    }
+    expect(trackThrown).toBe(trackPayload)
+    expect(reaction.errorReportError_).toBeUndefined()
+    expect(reaction.errorReportThrew_).toBe(false)
+    checkGlobalState()
+    reaction.dispose()
+})
+
+test("a throwing onError handler still runs once for reaction expressions and when", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    const d = mobx.reaction(
+        () => {
+            if (a.get() === 2) throw new Error("expression")
+            return a.get()
+        },
+        () => {},
+        {
+            onError(e) {
+                calls.push(e.message)
+                throw new Error(`handled ${e.message}`)
+            }
+        }
+    )
+
+    expect(() => a.set(2)).toThrow(new Error("handled expression"))
+    expect(calls).toEqual(["expression"])
+    checkGlobalState()
+
+    const b = mobx.observable.box(1)
+    const whenCalls = []
+    const stopWhen = mobx.when(
+        () => {
+            if (b.get() === 2) throw new Error("predicate")
+            return false
+        },
+        () => {},
+        {
+            onError(e) {
+                whenCalls.push(e.message)
+                throw new Error(`handled ${e.message}`)
+            }
+        }
+    )
+
+    expect(() => b.set(2)).toThrow(new Error("handled predicate"))
+    expect(whenCalls).toEqual(["predicate"])
+    checkGlobalState()
+
+    d()
+    stopWhen()
 })
 
 test("a throwing global reaction error handler runs once per error", () => {
