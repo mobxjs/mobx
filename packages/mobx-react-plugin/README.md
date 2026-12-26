@@ -272,7 +272,9 @@ Only methods MobX will actually turn into flows are converted:
 -   `async` methods annotated with `action` / `actionBound` (`makeObservable(this, { load: action })`, `makeAutoObservable` overrides) or decorated with `@action` / `@actionBound`: `action` only covers the synchronous part of an `async` method, so these become flows and the annotation is rewritten to `flow` / `flowBound` (imported from `mobx` when needed);
 -   `async` methods of object literals passed to `makeAutoObservable()` or `makeObservable()` (with a `flow` annotation).
 
-Not converted: methods without `await`, methods using `for await`, static and private methods, arrow function properties (a generator would rebind `this`), classes whose MobX call cannot be analyzed statically (for example `makeAutoObservable(this, overrides)` with a variable), `observable()`, `extendObservable` and `useLocalObservable`. Only the method's own `await`s are replaced; `async` callbacks and existing `runInAction` calls inside it are untouched.
+The plugin skips methods without `await`, methods using `for await` or `await using`, static and private methods, arrow function properties (a generator would rebind `this`), classes whose MobX call cannot be analyzed statically (for example `makeAutoObservable(this, overrides)` with a variable), `observable()`, `extendObservable` and `useLocalObservable`. Only the method's own `await`s are replaced. Nested `async` callbacks and existing `runInAction` calls are untouched.
+
+An explicit `flow` or `flowBound` annotation or decorator requires a generator. If the method uses `await using`, the plugin reports a build error. Move resource handling into a separate async helper and await it from the flow, or remove the flow annotation.
 
 Set `flow: false` to disable this.
 

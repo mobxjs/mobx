@@ -40,6 +40,7 @@ interface Target {
 
 interface Decision {
     convert: boolean
+    explicitFlow?: boolean
     rewriteAnnotation?: AnnotationEntry
     rewriteDecorator?: { decorator: t.Decorator; bound: boolean }
 }
@@ -119,7 +120,7 @@ function decide(
                 decorator => classifyAnnotation(ctx, decorator.expression).kind === "flow"
             )
         ) {
-            return { convert: true }
+            return { convert: true, explicitFlow: true }
         }
         if (decorators.length === 1) {
             const annotation = classifyAnnotation(ctx, decorators[0].expression)
@@ -140,7 +141,7 @@ function decide(
         return { convert: target.mode === "auto" }
     }
     if (entry.kind === "flow") {
-        return { convert: true }
+        return { convert: true, explicitFlow: true }
     }
     if (entry.kind === "action") {
         return { convert: true, rewriteAnnotation: entry }
@@ -169,7 +170,7 @@ function applyRewrites(ctx: Context, decision: Decision): void {
 
 type AsyncFunctionPath = NodePath<t.ClassMethod | t.ObjectMethod | t.FunctionExpression>
 
-function convertToGenerator(ctx: Context, fn: AsyncFunctionPath): boolean {
+function convertToGenerator(ctx: Context, fn: AsyncFunctionPath, decision: Decision): boolean {
     const { t } = ctx
     const awaits: NodePath<t.AwaitExpression>[] = []
     let convertible = true
@@ -179,6 +180,17 @@ function convertToGenerator(ctx: Context, fn: AsyncFunctionPath): boolean {
         },
         ForOfStatement(loop) {
             if (loop.node.await) {
+                convertible = false
+            }
+        },
+        VariableDeclaration(declaration) {
+            if (declaration.node.kind === "await using") {
+                if (decision.explicitFlow) {
+                    throw declaration.buildCodeFrameError(
+                        "[mobx-react-plugin] Cannot use `await using` in an explicit flow. " +
+                            "Move the resource handling into an async helper or remove the flow annotation."
+                    )
+                }
                 convertible = false
             }
         },
@@ -243,7 +255,7 @@ function transformClass(ctx: Context, cls: NodePath<t.Class>): void {
             continue
         }
         const decision = decide(ctx, target, name, node.decorators)
-        if (!decision.convert || !convertToGenerator(ctx, member)) {
+        if (!decision.convert || !convertToGenerator(ctx, member, decision)) {
             continue
         }
         applyRewrites(ctx, decision)
@@ -319,7 +331,7 @@ function transformObjectCall(ctx: Context, call: NodePath<t.CallExpression>): vo
             continue
         }
         const decision = decide(ctx, target, name, null)
-        if (!decision.convert || !convertToGenerator(ctx, fn)) {
+        if (!decision.convert || !convertToGenerator(ctx, fn, decision)) {
             continue
         }
         applyRewrites(ctx, decision)

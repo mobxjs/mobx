@@ -1,4 +1,4 @@
-import { expectTransform, code } from "./utils/transform"
+import { expectTransform, code, transform } from "./utils/transform"
 
 describe("async methods of observable classes become flows", () => {
     test("makeAutoObservable", () => {
@@ -203,6 +203,15 @@ class Unknown {
         )
     })
 
+    test.each([
+        "class Store { constructor() { makeObservable(this, { read: flow }) } async read() { await using f = await open() } }",
+        "makeAutoObservable({ async read() { await using f = open() } }, { read: flowBound })",
+        "class Store { @flow async read() { await using f = open() } }",
+        "class Store { @flowBound async read() { await using f = await open() } }"
+    ])("reports await using in an explicit flow: %s", source => {
+        expect(() => transform(source)).toThrow(/Cannot use `await using` in an explicit flow/)
+    })
+
     test("methods that cannot become flows are left alone", () => {
         expectTransform(
             code`
@@ -210,6 +219,7 @@ class Store {
     constructor() { makeAutoObservable(this) }
     async noAwait() { return a() }
     async iterates() { for await (const x of stream()) { this.items.push(x) } }
+    async read() { await using file = await openFile(); return await file.readFile() }
     static async create() { return new Store(await a()) }
     async *gen() { yield await a() }
     async [computed]() { await a() }
@@ -228,6 +238,10 @@ class Store {
     for await (const x of stream()) {
       this.items.push(x);
     }
+  }
+  async read() {
+    await using file = await openFile();
+    return await file.readFile();
   }
   static async create() {
     return new Store(await a());
