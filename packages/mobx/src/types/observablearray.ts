@@ -465,14 +465,14 @@ var arrayExtensions = {
  * Without this, everything works as well, but this works
  * faster as everything works on unproxied values
  */
-addArrayExtension("at", simpleFunc)
+addArrayExtension("at", atFunc)
 addArrayExtension("concat", simpleFunc)
 addArrayExtension("flat", simpleFunc)
 addArrayExtension("includes", simpleFunc)
 addArrayExtension("indexOf", simpleFunc)
 addArrayExtension("join", simpleFunc)
 addArrayExtension("lastIndexOf", simpleFunc)
-addArrayExtension("slice", simpleFunc)
+addArrayExtension("slice", sliceFunc)
 addArrayExtension("toString", simpleFunc)
 addArrayExtension("toLocaleString", simpleFunc)
 addArrayExtension("toSorted", simpleFunc)
@@ -526,6 +526,28 @@ function simpleFunc(funcName) {
         adm.atom_.reportObserved()
         const dehancedValues = adm.dehanceValues_(adm.values_)
         return dehancedValues[funcName].apply(dehancedValues, arguments)
+    }
+}
+
+// Like simpleFunc, but dehance only the item that is read
+function atFunc() {
+    return function (index) {
+        const adm: ObservableArrayAdministration = this[$mobx]
+        const length = adm.getArrayLength_()
+        index = Math.trunc(index) || 0
+        if (index < 0) {
+            index += length
+        }
+        return index >= 0 && index < length ? adm.dehanceValue_(adm.values_[index]) : undefined
+    }
+}
+
+// Like simpleFunc, but dehance only the items that are returned
+function sliceFunc() {
+    return function () {
+        const adm: ObservableArrayAdministration = this[$mobx]
+        adm.atom_.reportObserved()
+        return adm.dehanceValues_(adm.values_.slice.apply(adm.values_, arguments as any))
     }
 }
 
