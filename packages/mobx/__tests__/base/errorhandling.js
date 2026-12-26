@@ -1114,6 +1114,77 @@ test("a failed first autorun run inside runInAction releases its subscription", 
     checkGlobalState()
 })
 
+test("a deferred first reaction run is disposed when the inner endBatch throws", () => {
+    const a = mobx.observable.box(1)
+    const b = mobx.observable.box(1)
+    const calls = []
+    let effectRuns = 0
+    let unobserveCalls = 0
+    mobx.onBecomeUnobserved(b, () => {
+        unobserveCalls++
+        throw new Error("unobserve")
+    })
+    const dB = mobx.autorun(() => b.get())
+
+    expect(() =>
+        mobx.runInAction(() => {
+            mobx.reaction(
+                () => a.get(),
+                () => {
+                    effectRuns++
+                    dB()
+                },
+                {
+                    fireImmediately: true,
+                    onError(e) {
+                        calls.push(e.message)
+                    }
+                }
+            )
+        })
+    ).toThrow("unobserve")
+    expect(effectRuns).toBe(1)
+    expect(unobserveCalls).toBe(1)
+    expect(calls).toEqual([])
+    checkGlobalState()
+
+    // the deferred reaction was disposed, so later writes are inert
+    expect(() => a.set(2)).not.toThrow()
+    expect(effectRuns).toBe(1)
+    expect(calls).toEqual([])
+    checkGlobalState()
+})
+
+test("a deferred first autorun run is disposed when the inner endBatch throws", () => {
+    const a = mobx.observable.box(1)
+    const b = mobx.observable.box(1)
+    let viewRuns = 0
+    let unobserveCalls = 0
+    mobx.onBecomeUnobserved(b, () => {
+        unobserveCalls++
+        throw new Error("unobserve")
+    })
+    const dB = mobx.autorun(() => b.get())
+
+    expect(() =>
+        mobx.runInAction(() => {
+            mobx.autorun(() => {
+                viewRuns++
+                a.get()
+                dB()
+            })
+        })
+    ).toThrow("unobserve")
+    expect(viewRuns).toBe(1)
+    expect(unobserveCalls).toBe(1)
+    checkGlobalState()
+
+    // the deferred autorun was disposed, so later writes are inert
+    expect(() => a.set(2)).not.toThrow()
+    expect(viewRuns).toBe(1)
+    checkGlobalState()
+})
+
 test("a throwing reaction onError handler runs once with a synchronous scheduler", () => {
     const a = mobx.observable.box(1)
     const calls = []

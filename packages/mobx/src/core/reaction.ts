@@ -194,7 +194,8 @@ export class Reaction implements IDerivation, IReactionPublic {
             } catch (e) {
                 // keep the earlier error if there is one
                 if (!hasError) {
-                    throw e
+                    hasError = true
+                    error = e
                 }
             }
             if (hasError) {
