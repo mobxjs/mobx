@@ -519,6 +519,16 @@ tester.run("exhaustive-make-observable", rule, {
         invalidQuotedKey,
         invalidComputedKey,
         ...invalidProtoKeys,
-        invalidMixedKeyAccessors
+        invalidMixedKeyAccessors,
+        {
+            code: "makeObservable(({ count: 0 }))",
+            errors: [{ messageId: "missingAnnotation" }],
+            output: "makeObservable(({ count: 0 }), { count: true, })"
+        },
+        {
+            code: "class C { x = 1; constructor() { makeObservable(((this)),) } }",
+            errors: [{ messageId: "missingAnnotation" }],
+            output: "class C { x = 1; constructor() { makeObservable(((this)), { x: true, },) } }"
+        }
     ]
 })
