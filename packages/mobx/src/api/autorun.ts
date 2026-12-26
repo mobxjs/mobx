@@ -125,10 +125,6 @@ export function reaction<T, FireImmediately extends boolean = false>(
         }
     }
     const name = opts.name ?? (__DEV__ ? "Reaction@" + getNextId() : "Reaction")
-    const effectAction = action(
-        name,
-        opts.onError ? wrapErrorHandler(opts.onError, effect) : effect
-    )
     const runSync = !opts.scheduler && !opts.delay
     const scheduler = createSchedulerFromOptions(opts)
 
@@ -150,6 +146,10 @@ export function reaction<T, FireImmediately extends boolean = false>(
         },
         opts.onError,
         opts.requiresObservable
+    )
+    const effectAction = action(
+        name,
+        opts.onError ? wrapErrorHandler(opts.onError, effect, r) : effect
     )
 
     function reactionRunner() {
@@ -181,12 +181,17 @@ export function reaction<T, FireImmediately extends boolean = false>(
     return r.getDisposer_(opts?.signal)
 }
 
-function wrapErrorHandler(errorHandler, baseFn) {
+function wrapErrorHandler(errorHandler, baseFn, reaction: Reaction) {
     return function () {
         try {
             return baseFn.apply(this, arguments)
         } catch (e) {
-            errorHandler.call(this, e)
+            try {
+                errorHandler.call(this, e)
+            } catch (handlerError) {
+                reaction.errorReportThrew_ = true
+                throw handlerError
+            }
         }
     }
 }

@@ -67,8 +67,8 @@ export class Reaction implements IDerivation, IReactionPublic {
 
     private flags_ = 0b00000
     private removeAbortListener_: Lambda | undefined = undefined
-    // set when track() rethrows an error that an error handler threw
-    private errorReportThrew_ = false
+    // set when an error handler threw; runReaction_ rethrows its error instead of reporting it again
+    errorReportThrew_ = false
 
     constructor(
         public name_: string = __DEV__ ? "Reaction@" + getNextId() : "Reaction",
