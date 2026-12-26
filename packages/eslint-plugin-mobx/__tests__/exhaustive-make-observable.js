@@ -496,7 +496,15 @@ class C {
 }
 
 tester.run("exhaustive-make-observable", rule, {
-    valid: [...valid1, valid2, valid3, ...validKeyless, ...validQuotedKeys],
+    valid: [
+        ...valid1,
+        valid2,
+        valid3,
+        ...validKeyless,
+        ...validQuotedKeys,
+        "const annotations = { cache: false }; makeObservable({ cache: [] }, annotations)",
+        "makeObservable({ cache: [] }, getAnnotations())"
+    ],
     invalid: [
         invalid1,
         invalid2,

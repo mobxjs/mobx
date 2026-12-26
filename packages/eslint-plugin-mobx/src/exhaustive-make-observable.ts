@@ -38,6 +38,8 @@ function create(context) {
             //             CallExpression[callee.name="makeObservable"]
             const [firstArg, secondArg] = makeObservable.arguments
             if (!firstArg) return
+            // Replacing an annotation variable or call can discard explicit overrides.
+            if (secondArg && secondArg.type !== "ObjectExpression") return
             let members
             if (firstArg.type === "ThisExpression") {
                 const closestFunction = findAncestor(
@@ -89,8 +91,6 @@ function create(context) {
                         keys.map(key => `${key}: ${autofixAnnotation}`).join(", ") + ","
                     if (!secondArg) {
                         return fixer.insertTextAfter(firstArg, `, { ${annotationList} }`)
-                    } else if (secondArg.type !== "ObjectExpression") {
-                        return fixer.replaceText(secondArg, `{ ${annotationList} }`)
                     } else {
                         const openingBracket = sourceCode.getFirstToken(secondArg)
                         return fixer.insertTextAfter(openingBracket, ` ${annotationList} `)
