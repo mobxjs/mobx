@@ -947,6 +947,42 @@ test("a throwing reaction onError handler runs once with a synchronous scheduler
     d()
 })
 
+test("a throwing reaction onError handler runs once and a scheduler error still reaches onError", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    let replaceError = false
+    const d = mobx.reaction(
+        () => a.get(),
+        () => {
+            throw new Error("effect")
+        },
+        {
+            scheduler: run => {
+                try {
+                    run()
+                } catch (e) {
+                    throw replaceError ? new Error("scheduler") : e
+                }
+            },
+            onError(e) {
+                calls.push(e.message)
+                throw new Error(`handled ${e.message}`)
+            }
+        }
+    )
+
+    expect(() => a.set(2)).toThrow(new Error("handled effect"))
+    expect(calls).toEqual(["effect"])
+    checkGlobalState()
+
+    replaceError = true
+    expect(() => a.set(3)).toThrow(new Error("handled scheduler"))
+    expect(calls).toEqual(["effect", "effect", "scheduler"])
+    checkGlobalState()
+
+    d()
+})
+
 test("a reaction onError handler that rethrows the effect error is called once", () => {
     const a = mobx.observable.box(1)
     const error = new Error("effect")

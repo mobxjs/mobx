@@ -67,8 +67,9 @@ export class Reaction implements IDerivation, IReactionPublic {
 
     private flags_ = 0b00000
     private removeAbortListener_: Lambda | undefined = undefined
-    // set when an error handler threw; runReaction_ rethrows its error instead of reporting it again
+    // set when an error handler threw; runReaction_ rethrows that error instead of reporting it again
     errorReportThrew_ = false
+    errorReportError_: unknown = undefined
 
     constructor(
         public name_: string = __DEV__ ? "Reaction@" + getNextId() : "Reaction",
@@ -139,6 +140,7 @@ export class Reaction implements IDerivation, IReactionPublic {
                 if (shouldCompute(this)) {
                     this.isTrackPending = true
                     this.errorReportThrew_ = false
+                    this.errorReportError_ = undefined
 
                     try {
                         this.onInvalidate_()
@@ -150,8 +152,8 @@ export class Reaction implements IDerivation, IReactionPublic {
                             })
                         }
                     } catch (e) {
-                        // the handler already saw the error in track(), don't report the handler's error to it again
-                        if (this.errorReportThrew_) {
+                        // an error the handler threw is rethrown as is; anything else is reported as before
+                        if (this.errorReportThrew_ && Object.is(this.errorReportError_, e)) {
                             throw e
                         }
                         this.reportExceptionInDerivation_(e)
@@ -211,6 +213,7 @@ export class Reaction implements IDerivation, IReactionPublic {
             }
         } catch (e) {
             this.errorReportThrew_ = true
+            this.errorReportError_ = e
             hasError = true
             error = e
         }

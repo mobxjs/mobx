@@ -190,6 +190,7 @@ function wrapErrorHandler(errorHandler, baseFn, reaction: Reaction) {
                 errorHandler.call(this, e)
             } catch (handlerError) {
                 reaction.errorReportThrew_ = true
+                reaction.errorReportError_ = handlerError
                 throw handlerError
             }
         }
