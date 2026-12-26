@@ -220,6 +220,40 @@ test("reaction accepts a scheduling function", function (done) {
     }, 100)
 })
 
+test("delay should clear the timer when disposed early", () => {
+    jest.useFakeTimers()
+    try {
+        const a = mobx.observable.box(1)
+        const ac = new AbortController()
+        const view = jest.fn(() => {
+            a.get()
+        })
+        const effect = jest.fn()
+
+        const d1 = mobx.autorun(view, { delay: 100 })
+        const d2 = mobx.autorun(view, { delay: 100 })
+        jest.advanceTimersByTime(100)
+        expect(view).toHaveBeenCalledTimes(2)
+
+        const d3 = mobx.autorun(view, { delay: 100 })
+        const d4 = mobx.reaction(() => a.get(), effect, { delay: 100 })
+        mobx.reaction(() => a.get(), effect, { delay: 100, signal: ac.signal })
+        a.set(2)
+        expect(jest.getTimerCount()).toBe(5)
+
+        d1()
+        d2[$mobx].dispose()
+        d3()
+        d4()
+        ac.abort()
+        expect(jest.getTimerCount()).toBe(0)
+        expect(view).toHaveBeenCalledTimes(2)
+        expect(effect).not.toHaveBeenCalled()
+    } finally {
+        jest.useRealTimers()
+    }
+})
+
 test("autorunAsync warns when passed an action", function () {
     const action = mobx.action(() => {})
     expect.assertions(1)
