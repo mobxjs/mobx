@@ -1,5 +1,11 @@
 # mobx-react-plugin
 
+## 1.0.4
+
+### Patch Changes
+
+-   [`42d387b4dd1b90269b01c6024d92891b0d2f402a`](https://github.com/mobxjs/mobx/commit/42d387b4dd1b90269b01c6024d92891b0d2f402a) [#4830](https://github.com/mobxjs/mobx/pull/4830) Thanks [@kubk](https://github.com/kubk)! - The Vite plugin throws when `react({ compiler })` is listed before it.
+
 ## 1.0.3
 
 ### Patch Changes

@@ -1,5 +1,35 @@
 # mobx
 
+## 7.1.9
+
+### Patch Changes
+
+-   [`4df4257aede1ddb5bb4cf91ae99bb6319c2dd478`](https://github.com/mobxjs/mobx/commit/4df4257aede1ddb5bb4cf91ae99bb6319c2dd478) [#4808](https://github.com/mobxjs/mobx/pull/4808) Thanks [@kubk](https://github.com/kubk)! - Renaming a member or finding its references in an editor now includes its key in the `makeObservable` / `makeAutoObservable` annotations object.
+
+-   [`5c219bc27ac2e8306a00364aa3c403717c38f7e5`](https://github.com/mobxjs/mobx/commit/5c219bc27ac2e8306a00364aa3c403717c38f7e5) [#4788](https://github.com/mobxjs/mobx/pull/4788) Thanks [@b84330808](https://github.com/b84330808)! - perf: iterate observable arrays (`for...of`, spread, `Array.from`, `entries()`, `keys()`, `values()`) without going through the proxy for every item
+
+-   [`1bab886516d8927ae862fb8cf0f493eb8420c6b2`](https://github.com/mobxjs/mobx/commit/1bab886516d8927ae862fb8cf0f493eb8420c6b2) [#4828](https://github.com/mobxjs/mobx/pull/4828) Thanks [@clean99](https://github.com/clean99)! - Clear the `delay` timer of `autorun` and `reaction` when they are disposed by their disposer, `r.dispose()` or an aborted `signal`, so the timer no longer keeps the process alive until it fires.
+
+-   [`477baaa11ae82506e21c2d14c6e277811ed8a79b`](https://github.com/mobxjs/mobx/commit/477baaa11ae82506e21c2d14c6e277811ed8a79b) [#4814](https://github.com/mobxjs/mobx/pull/4814) Thanks [@Abitamim](https://github.com/Abitamim)! - The promise form of `when` now stops observing a predicate that throws, so later state changes no longer run it after rejection.
+
+-   [`e5a1cd4514ea818d3ade28bbecec636b6838c0aa`](https://github.com/mobxjs/mobx/commit/e5a1cd4514ea818d3ade28bbecec636b6838c0aa) [#4809](https://github.com/mobxjs/mobx/pull/4809) Thanks [@sikhunit10](https://github.com/sikhunit10)! - `ObservableMap.replace` keeps the symbol keys of a plain object. It read the object with `for...in`, which skips symbol keys, so `map.replace({ a: 1, [sym]: 2 })` deleted the `sym` entry instead of updating it. It now reads the same keys as `merge` and the `observable.map` constructor.
+
+-   [`b50b6d8c1640478bc735b84ba2b09c364876c899`](https://github.com/mobxjs/mobx/commit/b50b6d8c1640478bc735b84ba2b09c364876c899) [#4810](https://github.com/mobxjs/mobx/pull/4810) Thanks [@inj-src](https://github.com/inj-src)! - A reaction whose `onError` handler (or an `onReactionError` handler) throws no longer leaves the batch open. Before, every reaction stopped running after that error.
+
+-   [`7c9c0f59337eafe7edb2f2e90f15aecf5c68e250`](https://github.com/mobxjs/mobx/commit/7c9c0f59337eafe7edb2f2e90f15aecf5c68e250) [#4769](https://github.com/mobxjs/mobx/pull/4769) Thanks [@wozhenbang2004](https://github.com/wozhenbang2004)! - Restore dependency tracking when an `observe` listener throws and its caller catches the error.
+
+-   [`728c124584076b269fd82c08e330d5c72009f8cf`](https://github.com/mobxjs/mobx/commit/728c124584076b269fd82c08e330d5c72009f8cf) [#4815](https://github.com/mobxjs/mobx/pull/4815) Thanks [@mweststrate](https://github.com/mweststrate)! - `set(array, index, value)` now ends its batch when an `intercept` handler or an `observe` listener throws. Before, the batch stayed open and no reaction ran again. Original fix by [@imssurya](https://github.com/imssurya) in [#4800](https://github.com/mobxjs/mobx/pull/4800).
+
+-   [`99b1303bc3aa3b148c5b65232e3896f95fa5016c`](https://github.com/mobxjs/mobx/commit/99b1303bc3aa3b148c5b65232e3896f95fa5016c) [#4802](https://github.com/mobxjs/mobx/pull/4802) Thanks [@farisbasha](https://github.com/farisbasha)! - `set(array, index, value)` no longer reads the array through its tracked `length`, so it does not subscribe the running derivation to the array or warn with `observableRequiresReaction`, matching `array[index] = value`.
+
+-   [`a43d9e4d3f6f6089236648428c780f605275694d`](https://github.com/mobxjs/mobx/commit/a43d9e4d3f6f6089236648428c780f605275694d) [#4811](https://github.com/mobxjs/mobx/pull/4811) Thanks [@Bembaby](https://github.com/Bembaby)! - Prevent `ObservableMap.replace` from triggering key observers when an unchanged key is `NaN`.
+
+-   [`995aa3dc430e38940be7b3b9ee5bd55c93b8a7d8`](https://github.com/mobxjs/mobx/commit/995aa3dc430e38940be7b3b9ee5bd55c93b8a7d8) [#4799](https://github.com/mobxjs/mobx/pull/4799) Thanks [@clean99](https://github.com/clean99)! - Preserve inferred flows when constructing additional instances or overriding subclasses after a shared prototype has already been annotated. Continue inferring ancestor methods when a subclass method has been wrapped with `flow`, without replacing a bound subclass flow with an ancestor action.
+
+-   [`fe2b28e9065f4aa5f309d4808e3e3f925b07f8e4`](https://github.com/mobxjs/mobx/commit/fe2b28e9065f4aa5f309d4808e3e3f925b07f8e4) [#4804](https://github.com/mobxjs/mobx/pull/4804) Thanks [@sohan-bhat](https://github.com/sohan-bhat)! - Clear the `timeout` timer of `when` when it is disposed early by its disposer, `cancel()` or an aborted `signal`, so the timer no longer keeps the process alive until it fires.
+
+-   [`dcc9a855af4e61850a7a573bb353539c7fcebfe8`](https://github.com/mobxjs/mobx/commit/dcc9a855af4e61850a7a573bb353539c7fcebfe8) [#4813](https://github.com/mobxjs/mobx/pull/4813) Thanks [@Abitamim](https://github.com/Abitamim)! - `when(predicate, undefined)` now returns the same cancelable promise as `when(predicate)`.
+
 ## 7.1.8
 
 ### Patch Changes
