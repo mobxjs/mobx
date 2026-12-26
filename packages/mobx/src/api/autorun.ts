@@ -87,7 +87,12 @@ export function autorun(
     }
 
     if (!opts?.signal?.aborted) {
-        reaction.schedule_()
+        try {
+            reaction.schedule_()
+        } catch (e) {
+            reaction.dispose()
+            throw e
+        }
     }
     return reaction.getDisposer_(opts?.signal)
 }
@@ -182,7 +187,12 @@ export function reaction<T, FireImmediately extends boolean = false>(
     }
 
     if (!opts?.signal?.aborted) {
-        r.schedule_()
+        try {
+            r.schedule_()
+        } catch (e) {
+            r.dispose()
+            throw e
+        }
     }
     return r.getDisposer_(opts?.signal)
 }
@@ -195,8 +205,10 @@ function wrapErrorHandler(errorHandler, baseFn, reaction: Reaction) {
             try {
                 errorHandler.call(this, e)
             } catch (handlerError) {
-                reaction.errorReportThrew_ = true
-                reaction.errorReportError_ = handlerError
+                if (reaction.isRunningReaction_) {
+                    reaction.errorReportThrew_ = true
+                    reaction.errorReportError_ = handlerError
+                }
                 throw handlerError
             }
         }

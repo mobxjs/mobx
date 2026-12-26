@@ -55,7 +55,8 @@ const enum ReactionFlags {
     isScheduled = 0b00010,
     isTrackPending = 0b00100,
     isRunning = 0b01000,
-    diffValue = 0b10000
+    diffValue = 0b10000,
+    isRunningReaction = 0b100000
 }
 
 export class Reaction implements IDerivation, IReactionPublic {
@@ -113,6 +114,13 @@ export class Reaction implements IDerivation, IReactionPublic {
         this.flags_ = setFlag(this.flags_, ReactionFlags.diffValue, newValue === 1 ? true : false)
     }
 
+    get isRunningReaction_() {
+        return getFlag(this.flags_, ReactionFlags.isRunningReaction)
+    }
+    set isRunningReaction_(newValue: boolean) {
+        this.flags_ = setFlag(this.flags_, ReactionFlags.isRunningReaction, newValue)
+    }
+
     onBecomeStale_() {
         this.schedule_()
     }
@@ -141,6 +149,7 @@ export class Reaction implements IDerivation, IReactionPublic {
                     this.isTrackPending = true
                     this.errorReportThrew_ = false
                     this.errorReportError_ = undefined
+                    this.isRunningReaction_ = true
 
                     try {
                         this.onInvalidate_()
@@ -157,6 +166,10 @@ export class Reaction implements IDerivation, IReactionPublic {
                             throw e
                         }
                         this.reportExceptionInDerivation_(e)
+                    } finally {
+                        this.isRunningReaction_ = false
+                        this.errorReportThrew_ = false
+                        this.errorReportError_ = undefined
                     }
                 }
             } catch (e) {
@@ -212,8 +225,10 @@ export class Reaction implements IDerivation, IReactionPublic {
                 this.reportExceptionInDerivation_(result.cause)
             }
         } catch (e) {
-            this.errorReportThrew_ = true
-            this.errorReportError_ = e
+            if (this.isRunningReaction_) {
+                this.errorReportThrew_ = true
+                this.errorReportError_ = e
+            }
             hasError = true
             error = e
         }
