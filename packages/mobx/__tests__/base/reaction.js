@@ -682,6 +682,111 @@ test("Introduce custom onError for - reaction - 3", done => {
     }).not.toThrow()
 })
 
+test("fireImmediately does not run the effect when the first expression run throws", () => {
+    const box = mobx.observable.box(1)
+    const errors = []
+    const values = []
+    const d = mobx.reaction(
+        () => {
+            if (box.get() === 1) {
+                throw "OOPS"
+            }
+            return box.get()
+        },
+        (value, prev) => values.push([value, prev]),
+        {
+            fireImmediately: true,
+            onError: e => errors.push(e)
+        }
+    )
+    expect(errors).toEqual(["OOPS"])
+    expect(values).toEqual([])
+
+    box.set(2)
+    box.set(3)
+    expect(errors).toEqual(["OOPS"])
+    expect(values).toEqual([
+        [2, undefined],
+        [3, 2]
+    ])
+    d()
+})
+
+test("custom equals is not called before the expression has returned a value", () => {
+    const box = mobx.observable.box(null)
+    const errors = []
+    const values = []
+    const d = mobx.reaction(
+        () => {
+            if (!box.get()) {
+                throw "OOPS"
+            }
+            return box.get()
+        },
+        value => values.push(value.id),
+        {
+            equals: (from, to) => from.id === to.id,
+            onError: e => errors.push(e)
+        }
+    )
+    box.set({ id: 1 })
+    box.set({ id: 1 })
+    box.set({ id: 2 })
+    expect(errors).toEqual(["OOPS"])
+    expect(values).toEqual([1, 2])
+    d()
+})
+
+test("fireImmediately does not rerun the effect for an unchanged value after the first effect run throws", () => {
+    const box = mobx.observable.box(1)
+    const values = []
+    const consoleErrorSpy = jest.spyOn(console, "error").mockImplementation(() => {})
+    const d = mobx.reaction(
+        () => box.get() > 5,
+        value => {
+            values.push(value)
+            if (values.length === 1) {
+                throw "OOPS"
+            }
+        },
+        { fireImmediately: true }
+    )
+    expect(consoleErrorSpy).toHaveBeenCalledTimes(1)
+    consoleErrorSpy.mockRestore()
+
+    box.set(2)
+    expect(values).toEqual([false])
+    box.set(6)
+    expect(values).toEqual([false, true])
+    d()
+})
+
+test("scheduler is used for the second run when the first effect run throws", () => {
+    const box = mobx.observable.box(1)
+    const values = []
+    const scheduled = []
+    const consoleErrorSpy = jest.spyOn(console, "error").mockImplementation(() => {})
+    const d = mobx.reaction(
+        () => box.get(),
+        value => {
+            values.push(value)
+            if (value === 1) {
+                throw "OOPS"
+            }
+        },
+        { fireImmediately: true, scheduler: run => scheduled.push(run) }
+    )
+    expect(consoleErrorSpy).toHaveBeenCalledTimes(1)
+    consoleErrorSpy.mockRestore()
+
+    box.set(2)
+    expect(values).toEqual([1])
+    expect(scheduled.length).toBe(1)
+    scheduled[0]()
+    expect(values).toEqual([1, 2])
+    d()
+})
+
 test("Introduce custom onError for - when - 1", () => {
     let error = ""
     let globalHandlerCalled = false

@@ -134,6 +134,7 @@ export function reaction<T, FireImmediately extends boolean = false>(
 
     let firstTime = true
     let isScheduled = false
+    let hasValue = false
     let value: T
 
     const equals: IEqualsComparer<T> = opts.equals || compareDefault
@@ -157,22 +158,22 @@ export function reaction<T, FireImmediately extends boolean = false>(
         if (r.isDisposed) {
             return
         }
+        const isFirstRun = firstTime
+        firstTime = false
         let changed: boolean = false
         const oldValue = value
         r.track(() => {
             const nextValue = allowStateChanges(false, () => expression(r))
-            changed = firstTime || !equals(value, nextValue)
+            changed = !hasValue || !equals(value, nextValue)
             value = nextValue
+            hasValue = true
         })
 
         // This casting is nesessary as TS cannot infer proper type in current function implementation
         type OldValue = FireImmediately extends true ? T | undefined : T
-        if (firstTime && opts.fireImmediately!) {
-            effectAction(value, oldValue as OldValue, r)
-        } else if (!firstTime && changed) {
+        if (changed && (!isFirstRun || opts.fireImmediately)) {
             effectAction(value, oldValue as OldValue, r)
         }
-        firstTime = false
     }
 
     if (!opts?.signal?.aborted) {
