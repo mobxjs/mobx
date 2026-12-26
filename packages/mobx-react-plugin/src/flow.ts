@@ -182,6 +182,11 @@ function convertToGenerator(ctx: Context, fn: AsyncFunctionPath): boolean {
                 convertible = false
             }
         },
+        VariableDeclaration(declaration) {
+            if (declaration.node.kind === "await using") {
+                convertible = false
+            }
+        },
         AwaitExpression(expr) {
             awaits.push(expr)
         }

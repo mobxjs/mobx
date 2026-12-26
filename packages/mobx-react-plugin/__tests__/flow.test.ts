@@ -210,6 +210,7 @@ class Store {
     constructor() { makeAutoObservable(this) }
     async noAwait() { return a() }
     async iterates() { for await (const x of stream()) { this.items.push(x) } }
+    async read() { await using file = await openFile(); return await file.readFile() }
     static async create() { return new Store(await a()) }
     async *gen() { yield await a() }
     async [computed]() { await a() }
@@ -228,6 +229,10 @@ class Store {
     for await (const x of stream()) {
       this.items.push(x);
     }
+  }
+  async read() {
+    await using file = await openFile();
+    return await file.readFile();
   }
   static async create() {
     return new Store(await a());
