@@ -825,6 +825,83 @@ test("an onError handler that throws keeps the first error when unobserving thro
     d1()
 })
 
+test("a failed first autorun run keeps the handler error when unobserving throws", () => {
+    const b = mobx.observable.box(1)
+    const calls = []
+    let unobserveCalls = 0
+    mobx.onBecomeUnobserved(b, () => {
+        unobserveCalls++
+        throw new Error("unobserve")
+    })
+
+    expect(() =>
+        mobx.autorun(
+            () => {
+                b.get()
+                throw new Error("body")
+            },
+            {
+                onError(e) {
+                    calls.push(e.message)
+                    throw new Error(`handled ${e.message}`)
+                }
+            }
+        )
+    ).toThrow("handled body")
+    expect(calls).toEqual(["body"])
+    expect(unobserveCalls).toBe(1)
+    // the throwing listener leaves its entry in the pending list until the next batch ends
+    expect(mobx._getGlobalState().pendingUnobservations.length).toBe(1)
+
+    // the failed subscription was cleared, so later writes are inert
+    expect(() => b.set(2)).not.toThrow()
+    expect(calls).toEqual(["body"])
+
+    mobx.transaction(() => {})
+    checkGlobalState()
+})
+
+test("a failed first reaction run keeps the handler error when unobserving throws", () => {
+    const b = mobx.observable.box(1)
+    const calls = []
+    let effectRuns = 0
+    let unobserveCalls = 0
+    mobx.onBecomeUnobserved(b, () => {
+        unobserveCalls++
+        throw new Error("unobserve")
+    })
+
+    expect(() =>
+        mobx.reaction(
+            () => b.get(),
+            () => {
+                effectRuns++
+                throw new Error("effect")
+            },
+            {
+                fireImmediately: true,
+                onError(e) {
+                    calls.push(e.message)
+                    throw new Error(`handled ${e.message}`)
+                }
+            }
+        )
+    ).toThrow("handled effect")
+    expect(calls).toEqual(["effect"])
+    expect(effectRuns).toBe(1)
+    expect(unobserveCalls).toBe(1)
+    // the throwing listener leaves its entry in the pending list until the next batch ends
+    expect(mobx._getGlobalState().pendingUnobservations.length).toBe(1)
+
+    // the failed subscription was cleared, so later writes are inert
+    expect(() => b.set(2)).not.toThrow()
+    expect(effectRuns).toBe(1)
+    expect(calls).toEqual(["effect"])
+
+    mobx.transaction(() => {})
+    checkGlobalState()
+})
+
 test("an onError handler that throws runs once and its error is rethrown as is", () => {
     const a = mobx.observable.box(1)
     const calls = []

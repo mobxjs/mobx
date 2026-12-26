@@ -90,7 +90,11 @@ export function autorun(
         try {
             reaction.schedule_()
         } catch (e) {
-            reaction.dispose()
+            try {
+                reaction.dispose()
+            } catch {
+                // Cleanup may run a throwing onBecomeUnobserved listener; keep the original error.
+            }
             throw e
         }
     }
@@ -190,7 +194,11 @@ export function reaction<T, FireImmediately extends boolean = false>(
         try {
             r.schedule_()
         } catch (e) {
-            r.dispose()
+            try {
+                r.dispose()
+            } catch {
+                // Cleanup may run a throwing onBecomeUnobserved listener; keep the original error.
+            }
             throw e
         }
     }
