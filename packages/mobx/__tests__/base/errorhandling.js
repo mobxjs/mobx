@@ -1053,6 +1053,67 @@ test("a throwing reaction onError handler runs once inside runInAction", () => {
     d()
 })
 
+test("a failed first fireImmediately run inside runInAction releases its subscription", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    let effectRuns = 0
+    expect(() =>
+        mobx.runInAction(() => {
+            mobx.reaction(
+                () => a.get(),
+                () => {
+                    effectRuns++
+                    throw new Error("effect")
+                },
+                {
+                    fireImmediately: true,
+                    onError(e) {
+                        calls.push(e.message)
+                        if (e.message === "effect") throw new Error("handled effect")
+                    }
+                }
+            )
+        })
+    ).toThrow(new Error("handled effect"))
+    expect(calls).toEqual(["effect"])
+    expect(effectRuns).toBe(1)
+
+    a.set(2)
+    expect(calls).toEqual(["effect"])
+    expect(effectRuns).toBe(1)
+    checkGlobalState()
+})
+
+test("a failed first autorun run inside runInAction releases its subscription", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    let viewRuns = 0
+    expect(() =>
+        mobx.runInAction(() => {
+            mobx.autorun(
+                () => {
+                    viewRuns++
+                    a.get()
+                    throw new Error("view")
+                },
+                {
+                    onError(e) {
+                        calls.push(e.message)
+                        if (e.message === "view") throw new Error("handled view")
+                    }
+                }
+            )
+        })
+    ).toThrow(new Error("handled view"))
+    expect(calls).toEqual(["view"])
+    expect(viewRuns).toBe(1)
+
+    a.set(2)
+    expect(calls).toEqual(["view"])
+    expect(viewRuns).toBe(1)
+    checkGlobalState()
+})
+
 test("a throwing reaction onError handler runs once with a synchronous scheduler", () => {
     const a = mobx.observable.box(1)
     const calls = []

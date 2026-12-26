@@ -13,6 +13,7 @@ import {
     isPlainObject,
     die,
     allowStateChanges,
+    globalState,
     GenericAbortSignal
 } from "../internal"
 
@@ -87,6 +88,9 @@ export function autorun(
     }
 
     if (!opts?.signal?.aborted) {
+        if (globalState.inBatch > 0) {
+            reaction.isDeferredInitialRun_ = true
+        }
         try {
             reaction.schedule_()
         } catch (e) {
@@ -191,6 +195,9 @@ export function reaction<T, FireImmediately extends boolean = false>(
     }
 
     if (!opts?.signal?.aborted) {
+        if (globalState.inBatch > 0) {
+            r.isDeferredInitialRun_ = true
+        }
         try {
             r.schedule_()
         } catch (e) {

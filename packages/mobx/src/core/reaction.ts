@@ -56,7 +56,8 @@ const enum ReactionFlags {
     isTrackPending = 0b00100,
     isRunning = 0b01000,
     diffValue = 0b10000,
-    isRunningReaction = 0b100000
+    isRunningReaction = 0b100000,
+    isDeferredInitialRun = 0b1000000
 }
 
 export class Reaction implements IDerivation, IReactionPublic {
@@ -121,6 +122,13 @@ export class Reaction implements IDerivation, IReactionPublic {
         this.flags_ = setFlag(this.flags_, ReactionFlags.isRunningReaction, newValue)
     }
 
+    get isDeferredInitialRun_() {
+        return getFlag(this.flags_, ReactionFlags.isDeferredInitialRun)
+    }
+    set isDeferredInitialRun_(newValue: boolean) {
+        this.flags_ = setFlag(this.flags_, ReactionFlags.isDeferredInitialRun, newValue)
+    }
+
     onBecomeStale_() {
         this.schedule_()
     }
@@ -144,12 +152,15 @@ export class Reaction implements IDerivation, IReactionPublic {
             globalState.trackingContext = this
             let hasError = false
             let error: unknown
+            let disposeOnError = false
             try {
                 if (shouldCompute(this)) {
                     this.isTrackPending = true
                     this.errorReportThrew_ = false
                     this.errorReportError_ = undefined
                     this.isRunningReaction_ = true
+                    disposeOnError = this.isDeferredInitialRun_
+                    this.isDeferredInitialRun_ = false
 
                     try {
                         this.onInvalidate_()
@@ -187,6 +198,13 @@ export class Reaction implements IDerivation, IReactionPublic {
                 }
             }
             if (hasError) {
+                if (disposeOnError) {
+                    try {
+                        this.dispose()
+                    } catch {
+                        // Cleanup may run a throwing onBecomeUnobserved listener; keep the original error.
+                    }
+                }
                 throw error
             }
         }
