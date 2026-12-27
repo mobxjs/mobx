@@ -31,7 +31,7 @@ test("set crud", function () {
         ["2", "2"]
     ])
     expect(Array.from(s)).toEqual([1, "2"])
-    // TODO: fix! expect(mobx.toJS(s)).toEqual(new Set([1, "2"]))
+    expect(mobx.toJS(s)).toEqual(new Set([1, "2"]))
     expect(s.toJSON()).toEqual([1, "2"])
     expect(s.toString()).toBe("[object ObservableSet]")
 
@@ -311,8 +311,9 @@ test("toJS", () => {
 
     const z = mobx.toJS(y)
     expect(z).toEqual(new Set([{ x: 1 }, 1]))
-    expect(z.x).not.toBe(x)
-    expect(mobx.isObservable(z.x)).toBeFalsy()
+    const plainObject = Array.from(z).find(value => typeof value === "object")
+    expect(plainObject).not.toBe(x)
+    expect(mobx.isObservable(plainObject)).toBeFalsy()
 })
 
 test("set.forEach is reactive", () => {
