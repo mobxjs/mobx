@@ -13,7 +13,6 @@ import {
     isPlainObject,
     die,
     allowStateChanges,
-    globalState,
     GenericAbortSignal
 } from "../internal"
 
@@ -88,19 +87,7 @@ export function autorun(
     }
 
     if (!opts?.signal?.aborted) {
-        if (globalState.inBatch > 0) {
-            reaction.isDeferredInitialRun_ = true
-        }
-        try {
-            reaction.schedule_()
-        } catch (e) {
-            try {
-                reaction.dispose()
-            } catch {
-                // Cleanup may run a throwing onBecomeUnobserved listener; keep the original error.
-            }
-            throw e
-        }
+        reaction.schedule_()
     }
     return reaction.getDisposer_(opts?.signal)
 }
@@ -144,6 +131,10 @@ export function reaction<T, FireImmediately extends boolean = false>(
         }
     }
     const name = opts.name ?? (__DEV__ ? "Reaction@" + getNextId() : "Reaction")
+    const effectAction = action(
+        name,
+        opts.onError ? wrapErrorHandler(opts.onError, effect) : effect
+    )
     const runSync = !opts.scheduler && !opts.delay
 
     let firstTime = true
@@ -166,10 +157,6 @@ export function reaction<T, FireImmediately extends boolean = false>(
         opts.requiresObservable
     )
     const scheduler = createSchedulerFromOptions(opts, r)
-    const effectAction = action(
-        name,
-        opts.onError ? wrapErrorHandler(opts.onError, effect, r) : effect
-    )
 
     function reactionRunner() {
         isScheduled = false
@@ -195,35 +182,20 @@ export function reaction<T, FireImmediately extends boolean = false>(
     }
 
     if (!opts?.signal?.aborted) {
-        if (globalState.inBatch > 0) {
-            r.isDeferredInitialRun_ = true
-        }
-        try {
-            r.schedule_()
-        } catch (e) {
-            try {
-                r.dispose()
-            } catch {
-                // Cleanup may run a throwing onBecomeUnobserved listener; keep the original error.
-            }
-            throw e
-        }
+        r.schedule_()
     }
     return r.getDisposer_(opts?.signal)
 }
 
-function wrapErrorHandler(errorHandler, baseFn, reaction: Reaction) {
-    return function () {
+function wrapErrorHandler(errorHandler, baseFn) {
+    return function (_value, _oldValue, r: Reaction) {
         try {
             return baseFn.apply(this, arguments)
         } catch (e) {
             try {
                 errorHandler.call(this, e)
             } catch (handlerError) {
-                if (reaction.isRunningReaction_) {
-                    reaction.errorReportThrew_ = true
-                    reaction.errorReportError_ = handlerError
-                }
+                r.effectHandlerError_ = handlerError
                 throw handlerError
             }
         }

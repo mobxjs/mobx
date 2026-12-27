@@ -55,9 +55,7 @@ const enum ReactionFlags {
     isScheduled = 0b00010,
     isTrackPending = 0b00100,
     isRunning = 0b01000,
-    diffValue = 0b10000,
-    isRunningReaction = 0b100000,
-    isDeferredInitialRun = 0b1000000
+    diffValue = 0b10000
 }
 
 export class Reaction implements IDerivation, IReactionPublic {
@@ -69,9 +67,10 @@ export class Reaction implements IDerivation, IReactionPublic {
 
     private flags_ = 0b00000
     private removeAbortListener_: Lambda | undefined = undefined
-    // set when an error handler threw; runReaction_ rethrows that error instead of reporting it again
-    errorReportThrew_ = false
-    errorReportError_: unknown = undefined
+    // set when track() rethrows an error that an error handler threw
+    private errorReportThrew_ = false
+    // what `onError` threw for an error in a reaction's effect, NaN (never equal) if nothing
+    effectHandlerError_: unknown = NaN
 
     constructor(
         public name_: string = __DEV__ ? "Reaction@" + getNextId() : "Reaction",
@@ -115,20 +114,6 @@ export class Reaction implements IDerivation, IReactionPublic {
         this.flags_ = setFlag(this.flags_, ReactionFlags.diffValue, newValue === 1 ? true : false)
     }
 
-    get isRunningReaction_() {
-        return getFlag(this.flags_, ReactionFlags.isRunningReaction)
-    }
-    set isRunningReaction_(newValue: boolean) {
-        this.flags_ = setFlag(this.flags_, ReactionFlags.isRunningReaction, newValue)
-    }
-
-    get isDeferredInitialRun_() {
-        return getFlag(this.flags_, ReactionFlags.isDeferredInitialRun)
-    }
-    set isDeferredInitialRun_(newValue: boolean) {
-        this.flags_ = setFlag(this.flags_, ReactionFlags.isDeferredInitialRun, newValue)
-    }
-
     onBecomeStale_() {
         this.schedule_()
     }
@@ -152,15 +137,11 @@ export class Reaction implements IDerivation, IReactionPublic {
             globalState.trackingContext = this
             let hasError = false
             let error: unknown
-            let disposeOnError = false
             try {
                 if (shouldCompute(this)) {
                     this.isTrackPending = true
                     this.errorReportThrew_ = false
-                    this.errorReportError_ = undefined
-                    this.isRunningReaction_ = true
-                    disposeOnError = this.isDeferredInitialRun_
-                    this.isDeferredInitialRun_ = false
+                    this.effectHandlerError_ = NaN
 
                     try {
                         this.onInvalidate_()
@@ -172,15 +153,11 @@ export class Reaction implements IDerivation, IReactionPublic {
                             })
                         }
                     } catch (e) {
-                        // an error the handler threw is rethrown as is; anything else is reported as before
-                        if (this.errorReportThrew_ && Object.is(this.errorReportError_, e)) {
+                        // the handler already saw the error, don't report the handler's error to it again
+                        if (this.errorReportThrew_ || e === this.effectHandlerError_) {
                             throw e
                         }
                         this.reportExceptionInDerivation_(e)
-                    } finally {
-                        this.isRunningReaction_ = false
-                        this.errorReportThrew_ = false
-                        this.errorReportError_ = undefined
                     }
                 }
             } catch (e) {
@@ -194,18 +171,10 @@ export class Reaction implements IDerivation, IReactionPublic {
             } catch (e) {
                 // keep the earlier error if there is one
                 if (!hasError) {
-                    hasError = true
-                    error = e
+                    throw e
                 }
             }
             if (hasError) {
-                if (disposeOnError) {
-                    try {
-                        this.dispose()
-                    } catch {
-                        // Cleanup may run a throwing onBecomeUnobserved listener; keep the original error.
-                    }
-                }
                 throw error
             }
         }
@@ -244,10 +213,7 @@ export class Reaction implements IDerivation, IReactionPublic {
                 this.reportExceptionInDerivation_(result.cause)
             }
         } catch (e) {
-            if (this.isRunningReaction_) {
-                this.errorReportThrew_ = true
-                this.errorReportError_ = e
-            }
+            this.errorReportThrew_ = true
             hasError = true
             error = e
         }
