@@ -5,6 +5,7 @@ const mobxDecorators = new Set([
     "observableDeep",
     "observableStruct",
     "computed",
+    "computedShallow",
     "computedStruct",
     "action",
     "actionBound",

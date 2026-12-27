@@ -11,6 +11,7 @@ const decoratedFields = [
     "@observableDeep accessor od = {}",
     "@observableStruct accessor ost = {}",
     "@computed get c() {}",
+    "@computedShallow get csh() {}",
     "@computedStruct get cs() {}",
     "@computed({ equals }) get co() {}",
     "@action a() {}",
