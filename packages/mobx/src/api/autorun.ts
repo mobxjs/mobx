@@ -13,6 +13,7 @@ import {
     isPlainObject,
     die,
     allowStateChanges,
+    globalState,
     GenericAbortSignal
 } from "../internal"
 
@@ -195,7 +196,8 @@ function wrapErrorHandler(errorHandler, baseFn) {
             try {
                 errorHandler.call(this, e)
             } catch (handlerError) {
-                r.effectHandlerError_ = handlerError
+                // runReaction_ is only on the stack if the effect was not deferred by a scheduler
+                if (globalState.trackingContext === r) r.effectHandlerError_ = handlerError
                 throw handlerError
             }
         }

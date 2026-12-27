@@ -69,7 +69,7 @@ export class Reaction implements IDerivation, IReactionPublic {
     private removeAbortListener_: Lambda | undefined = undefined
     // set when track() rethrows an error that an error handler threw
     private errorReportThrew_ = false
-    // what `onError` threw for an error in a reaction's effect, EMPTY_OBJECT if nothing
+    // what `onError` threw for an error in the effect during runReaction_, EMPTY_OBJECT if nothing
     effectHandlerError_: unknown = EMPTY_OBJECT
 
     constructor(
@@ -141,7 +141,6 @@ export class Reaction implements IDerivation, IReactionPublic {
                 if (shouldCompute(this)) {
                     this.isTrackPending = true
                     this.errorReportThrew_ = false
-                    this.effectHandlerError_ = EMPTY_OBJECT
 
                     try {
                         this.onInvalidate_()
@@ -153,11 +152,13 @@ export class Reaction implements IDerivation, IReactionPublic {
                             })
                         }
                     } catch (e) {
-                        // the handler already saw the error, don't report the handler's error to it again
+                        // the handler already saw the error in track(), don't report the handler's error to it again
                         if (this.errorReportThrew_ || Object.is(e, this.effectHandlerError_)) {
                             throw e
                         }
                         this.reportExceptionInDerivation_(e)
+                    } finally {
+                        this.effectHandlerError_ = EMPTY_OBJECT
                     }
                 }
             } catch (e) {
