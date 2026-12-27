@@ -25,6 +25,7 @@ import {
     action,
     actionBound,
     computed,
+    computedShallow,
     computedStruct,
     flow,
     observable,
@@ -307,6 +308,29 @@ test("typescript: parameterized computed decorator", () => {
     d()
 
     t.deepEqual(changes, [{ sum: 6 }, { sum: 7 }, { sum: 9 }])
+})
+
+test("computedShallow compares array items by reference", () => {
+    class Store {
+        @observableRef accessor items = [{ id: 1 }]
+
+        @computedShallow
+        get visible() {
+            return this.items.slice()
+        }
+    }
+
+    const store = new Store()
+    const changed = jest.fn()
+    const dispose = autorun(() => changed(store.visible))
+
+    store.items = store.items.slice()
+    expect(changed).toHaveBeenCalledTimes(1)
+
+    store.items = [{ id: 1 }]
+    expect(changed).toHaveBeenCalledTimes(2)
+    expect(store.visible[0]).toBe(store.items[0])
+    dispose()
 })
 
 test("issue 165", () => {

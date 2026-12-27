@@ -242,6 +242,9 @@ Set to `compareDefault` by default. It acts as a comparison function for compari
 
 This is useful when working with structural data and types from other libraries. For example, a computed [moment](https://momentjs.com/) instance could use `(a, b) => a.isSame(b)`. `compareStructural` and `compareShallow` come in handy if you want to use structural / shallow comparison to determine whether the new value is different from the previous value, and as a result notify its observers.
 
+For a getter, `computedShallow` is shorthand for `computed({ equals: compareShallow })`.
+For example, if a filtered list still contains the same objects in the same order, observers won't be notified. Replacing an item with a different object that has the same properties does notify observers.
+
 Check out the [`computedStruct`](#computed-struct) section above.
 
 #### Built-in comparers

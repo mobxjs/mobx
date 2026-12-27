@@ -22,6 +22,7 @@ test("correct api should be exposed", function () {
             "compareShallow",
             "compareStructural",
             "computed",
+            "computedShallow",
             "computedStruct",
             "configure",
             "createAtom",

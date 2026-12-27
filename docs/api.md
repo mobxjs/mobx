@@ -214,6 +214,15 @@ Creates an observable value that is derived from other observables, but won't be
 
 ---
 
+### `computedShallow`
+
+Usage: `computedShallow` _(annotation)_ or `@computedShallow` _(getter decorator)_
+<small>(<b>[further information](computeds.md#built-in-comparers)</b>)</small>
+
+Uses `compareShallow` to compare consecutive results. For example, a getter can return a new array without notifying observers if it contains the same items in the same order.
+
+---
+
 ## React integration
 
 _From `mobx-react-lite` for function components, or `mobx-react` for class component support._

@@ -84,6 +84,7 @@ export {
     IObservableFactory,
     CreateObservableOptions,
     computed,
+    computedShallow,
     computedStruct,
     IComputedFactory,
     isObservable,

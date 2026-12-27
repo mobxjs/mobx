@@ -8,6 +8,7 @@ import {
     IComputedValue,
     IWritableComputedValue,
     createComputedAnnotation,
+    compareShallow,
     compareStructural,
     decorateComputed20223_,
     assign
@@ -16,6 +17,7 @@ import { createDecoratorAnnotation, type DecoratorAnnotation } from "./decorator
 import type { ClassGetterDecorator } from "../types/decorator_fills"
 
 const COMPUTED = "computed"
+const COMPUTED_SHALLOW = "computedShallow"
 const COMPUTED_STRUCT = "computedStruct"
 
 function createComputedDecoratorAnnotation(
@@ -37,9 +39,13 @@ export interface IComputedFactory extends Annotation, ClassGetterDecorator {
 }
 
 const computedAnnotation = createComputedAnnotation(COMPUTED)
+const computedShallowAnnotation = createComputedAnnotation(COMPUTED_SHALLOW, {
+    equals: compareShallow
+})
 const computedStructAnnotation = createComputedAnnotation(COMPUTED_STRUCT, {
     equals: compareStructural
 })
+export const computedShallow = createComputedDecoratorAnnotation(computedShallowAnnotation)
 export const computedStruct = createComputedDecoratorAnnotation(computedStructAnnotation)
 
 export const computed: IComputedFactory = function computed(arg1, arg2) {
