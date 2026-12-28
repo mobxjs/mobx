@@ -127,7 +127,7 @@ function callWithArgument(path: NodePath): CallPath | null {
 
 function getWrapperKind(ctx: Context, callee: NodePath): WrapperKind | null {
     const { t } = ctx
-    const node = callee.node
+    const node = skipCasts(callee).node
     if (t.isIdentifier(node)) {
         if (node.name === OBSERVER_NAME || node.name === ctx.observerLocal) {
             return "observer"
@@ -737,7 +737,7 @@ function collectSelfReferences(ctx: Context, candidate: Candidate, fnName: strin
     const { fn, binding, name } = candidate
     if (binding && name === fnName) {
         for (const ref of binding.referencePaths) {
-            if (ref.isDescendant(fn)) {
+            if (ref.isDescendant(fn) && !isDirectCall(ref)) {
                 refs.push(ref)
             }
         }
@@ -748,10 +748,19 @@ function collectSelfReferences(ctx: Context, candidate: Candidate, fnName: strin
     return refs
 }
 
+// `Tree()` needs the raw function, because an observed component can't be called
+function isDirectCall(ref: NodePath): boolean {
+    const callee = outermostCast(ref)
+    const call = callee.parentPath
+    return !!call?.isCallExpression() && call.node.callee === callee.node
+}
+
 function ownNameReferences(fn: FunctionPath): NodePath[] {
     const id = fn.isFunctionExpression() ? fn.node.id : null
     const local = id ? fn.scope.getBinding(id.name) : undefined
-    return local && local.kind === "local" ? local.referencePaths : []
+    return local && local.kind === "local"
+        ? local.referencePaths.filter(ref => !isDirectCall(ref))
+        : []
 }
 
 function copyFunctionMeta(from: t.Function, to: t.FunctionExpression): void {
@@ -927,7 +936,7 @@ function redirectObservedSelfReferences(
             return
         }
         const selfRefs = [
-            ...binding.referencePaths.filter(ref => ref.isDescendant(fn)),
+            ...binding.referencePaths.filter(ref => ref.isDescendant(fn) && !isDirectCall(ref)),
             ...ownNameReferences(fn)
         ]
         if (selfRefs.length === 0) {

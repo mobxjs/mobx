@@ -248,7 +248,7 @@ import { observer } from "mobx-react-lite"
 function Todo() { return <li /> }
 function Tree() { return <Tree /> }
 const Inline = observer((() => <p />) as FC)
-export const ObservedTodo = observer(Todo as FC)
+export const ObservedTodo = (observer as any)(Todo as FC)
 export default observer(Tree as FC) as TreeType`,
             code`
 import { observer } from "mobx-react-lite";
@@ -267,7 +267,7 @@ const Inline = observer((() => {
 
   return <p />;
 }) as FC);
-export const ObservedTodo = observer(Todo as FC);
+export const ObservedTodo = (observer as any)(Todo as FC);
 const TreeObserver = observer(Tree as FC) as TreeType;
 export default TreeObserver;`
         )
@@ -388,6 +388,42 @@ const Tree = observer(function Tree({
 });
 const _Tree = Tree;
 export default Tree;`
+        )
+    })
+
+    test("a direct recursive call keeps the raw function", () => {
+        expectTransform(
+            code`
+import { memo } from "react"
+export default memo(function Tree({ n }) { return n ? Tree({ n: n - 1 }) : <hr /> })`,
+            code`
+import { memo } from "react";
+import { observer } from "mobx-react-lite";
+export default observer(function Tree({
+  n
+}) {
+  "use no memo";
+
+  return n ? Tree({
+    n: n - 1
+  }) : <hr />;
+});`
+        )
+        expectTransform(
+            code`
+function Tree({ n }) { return n ? Tree({ n: n - 1 }) : <Tree n={1} /> }`,
+            code`
+import { observer } from "mobx-react-lite";
+const Tree = observer(function Tree({
+  n
+}) {
+  "use no memo";
+
+  return n ? Tree({
+    n: n - 1
+  }) : <_Tree n={1} />;
+});
+const _Tree = Tree;`
         )
     })
 })
