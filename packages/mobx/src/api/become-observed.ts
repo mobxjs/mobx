@@ -13,6 +13,10 @@ import {
 const ON_BECOME_OBSERVED = "onBO"
 const ON_BECOME_UNOBSERVED = "onBUO"
 
+type ObservableObjectOrMapKey<T extends ObservableMap | Object> = T extends ObservableMap<infer K>
+    ? K
+    : keyof T
+
 export function onBecomeObserved(
     value:
         | IObservable
@@ -23,11 +27,10 @@ export function onBecomeObserved(
         | IObservableValue<any>,
     listener: Lambda
 ): Lambda
-export function onBecomeObserved<T extends ObservableMap | Object, K extends keyof T = keyof T>(
-    value: T,
-    property: K,
-    listener: Lambda
-): Lambda
+export function onBecomeObserved<
+    T extends ObservableMap | Object,
+    K extends ObservableObjectOrMapKey<T> = ObservableObjectOrMapKey<T>
+>(value: T, property: K, listener: Lambda): Lambda
 export function onBecomeObserved(thing, arg2, arg3?): Lambda {
     return interceptHook(ON_BECOME_OBSERVED, thing, arg2, arg3)
 }
@@ -42,11 +45,10 @@ export function onBecomeUnobserved(
         | IObservableValue<any>,
     listener: Lambda
 ): Lambda
-export function onBecomeUnobserved<T extends ObservableMap | Object, K extends keyof T = keyof T>(
-    value: T,
-    property: K,
-    listener: Lambda
-): Lambda
+export function onBecomeUnobserved<
+    T extends ObservableMap | Object,
+    K extends ObservableObjectOrMapKey<T> = ObservableObjectOrMapKey<T>
+>(value: T, property: K, listener: Lambda): Lambda
 export function onBecomeUnobserved(thing, arg2, arg3?): Lambda {
     return interceptHook(ON_BECOME_UNOBSERVED, thing, arg2, arg3)
 }
