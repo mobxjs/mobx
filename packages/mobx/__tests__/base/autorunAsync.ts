@@ -332,6 +332,20 @@ test("whenWithTimeout should dispose", done => {
     )
 })
 
+test("when accepts frozen options and clears the timeout after the effect runs", () => {
+    jest.useFakeTimers()
+    try {
+        const ready = mobx.observable.box(false)
+        const effect = jest.fn()
+        mobx.when(() => ready.get(), effect, Object.freeze({ timeout: 100 }))
+        mobx.runInAction(() => ready.set(true))
+        expect(effect).toHaveBeenCalledTimes(1)
+        expect(jest.getTimerCount()).toBe(0)
+    } finally {
+        jest.useRealTimers()
+    }
+})
+
 test("whenWithTimeout should clear the timer when disposed early", () => {
     jest.useFakeTimers()
     try {

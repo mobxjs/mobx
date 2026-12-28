@@ -37,7 +37,7 @@ export function when(predicate: any, arg1?: any, arg2?: any): any {
     ) {
         return whenPromise(predicate, arg1)
     }
-    return _when(predicate, arg1, arg2 || {})
+    return _when(predicate, arg1, assign({}, arg2))
 }
 
 function _when(predicate: () => boolean, effect: Lambda, opts: IWhenOptions): IReactionDisposer {
