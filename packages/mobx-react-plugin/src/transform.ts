@@ -127,7 +127,8 @@ function callWithArgument(path: NodePath): CallPath | null {
 
 function getWrapperKind(ctx: Context, callee: NodePath): WrapperKind | null {
     const { t } = ctx
-    const node = skipCasts(callee).node
+    callee = skipCasts(callee)
+    const node = callee.node
     if (t.isIdentifier(node)) {
         if (node.name === OBSERVER_NAME || node.name === ctx.observerLocal) {
             return "observer"
@@ -144,8 +145,7 @@ function getWrapperKind(ctx: Context, callee: NodePath): WrapperKind | null {
         }
         if (
             (property === "forwardRef" || property === "memo") &&
-            t.isIdentifier(node.object) &&
-            node.object.name === "React"
+            skipCasts(callee.get("object") as NodePath).isIdentifier({ name: "React" })
         ) {
             return property
         }
@@ -752,7 +752,10 @@ function collectSelfReferences(ctx: Context, candidate: Candidate, fnName: strin
 function isDirectCall(ref: NodePath): boolean {
     const callee = outermostCast(ref)
     const call = callee.parentPath
-    return !!call?.isCallExpression() && call.node.callee === callee.node
+    return (
+        (!!call?.isCallExpression() || !!call?.isOptionalCallExpression()) &&
+        call.node.callee === callee.node
+    )
 }
 
 function ownNameReferences(fn: FunctionPath): NodePath[] {

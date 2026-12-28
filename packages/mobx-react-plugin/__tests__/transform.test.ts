@@ -276,14 +276,14 @@ export default TreeObserver;`
     test("forwardRef applied by reference: the call sites are wrapped", () => {
         expectTransform(
             code`
-import { forwardRef } from "react"
+import React, { forwardRef } from "react"
 import { observer } from "mobx-react-lite"
 function Input(props, ref) { return <input ref={ref} /> }
 function Area(props, ref) { return <textarea ref={ref} /> }
 export const ForwardedInput = forwardRef(Input as any) as InputType
-export const ForwardedArea = observer(forwardRef(Area) as AreaType)`,
+export const ForwardedArea = observer((React as any).forwardRef(Area) as AreaType)`,
             code`
-import { forwardRef } from "react";
+import React, { forwardRef } from "react";
 import { observer } from "mobx-react-lite";
 function Input(props, ref) {
   "use no memo";
@@ -296,7 +296,7 @@ function Area(props, ref) {
   return <textarea ref={ref} />;
 }
 export const ForwardedInput = observer(forwardRef(Input as any)) as InputType;
-export const ForwardedArea = observer(forwardRef(Area) as AreaType);`
+export const ForwardedArea = observer((React as any).forwardRef(Area) as AreaType);`
         )
     })
 })
@@ -395,7 +395,7 @@ export default Tree;`
         expectTransform(
             code`
 import { memo } from "react"
-export default memo(function Tree({ n }) { return n ? Tree({ n: n - 1 }) : <hr /> })`,
+export default memo(function Tree({ n }) { return n > 1 ? Tree({ n: n - 1 }) : Tree?.({ n: 0 }) ?? <hr /> })`,
             code`
 import { memo } from "react";
 import { observer } from "mobx-react-lite";
@@ -404,9 +404,11 @@ export default observer(function Tree({
 }) {
   "use no memo";
 
-  return n ? Tree({
+  return n > 1 ? Tree({
     n: n - 1
-  }) : <hr />;
+  }) : Tree?.({
+    n: 0
+  }) ?? <hr />;
 });`
         )
         expectTransform(
