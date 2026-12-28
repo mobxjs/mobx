@@ -62,6 +62,8 @@ function create(context) {
                 if (!member.key) return
                 // ES private members (#field) can't be annotated, not even with `false`
                 if (member.key.type === "PrivateIdentifier") return
+                // `declare` and `abstract` fields only exist in the types, annotating them throws at runtime
+                if (member.declare || member.type === "TSAbstractPropertyDefinition") return
                 if (member.static) return
                 if (member.kind === "constructor") return
                 if (member.decorators?.some(isMobxDecorator)) return
