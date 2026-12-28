@@ -355,6 +355,41 @@ const _Tree = Tree;
 export default Tree;`
         )
     })
+
+    test("recursive function expression as default export", () => {
+        expectTransform(
+            code`
+export default (function Tree({ node }) { return <Tree node={node.child} /> }) as TreeType`,
+            code`
+import { observer } from "mobx-react-lite";
+const Tree = observer(function Tree({
+  node
+}) {
+  "use no memo";
+
+  return <_Tree node={node.child} />;
+}) as TreeType;
+const _Tree = Tree;
+export default Tree;`
+        )
+        expectTransform(
+            code`
+import { memo } from "react"
+export default memo(function Tree({ node }) { return <Tree node={node.child} /> })`,
+            code`
+import { memo } from "react";
+import { observer } from "mobx-react-lite";
+const Tree = observer(function Tree({
+  node
+}) {
+  "use no memo";
+
+  return <_Tree node={node.child} />;
+});
+const _Tree = Tree;
+export default Tree;`
+        )
+    })
 })
 
 describe("self references of components that are already observed (mobxjs/mobx#3836)", () => {

@@ -852,6 +852,7 @@ function wrapComponent(ctx: Context, candidate: Candidate): void {
         }
     } else {
         const expr = fn as NodePath<t.FunctionExpression | t.ArrowFunctionExpression>
+        const ownRefs = site.kind === "default-expression" ? ownNameReferences(fn) : []
         let fnNode: t.Expression = expr.node
         if (expr.isArrowFunctionExpression() && fnName !== null) {
             fnNode = buildFunctionExpression(ctx, expr.node, fnName)
@@ -878,6 +879,9 @@ function wrapComponent(ctx: Context, candidate: Candidate): void {
                 stmt = stmt.parentPath
             }
             stmt.insertAfter(aliasDecl)
+        }
+        if (site.kind === "default-expression" && ownRefs.length > 0) {
+            redirectDefaultExpression(ctx, site.exportDecl, fnName!, ownRefs)
         }
     }
 
@@ -977,21 +981,34 @@ function redirectObservedSelfReferences(
         }
         stmt.insertAfter(constDeclaration(t, aliasId, t.identifier(name)))
     } else if (site.kind === "default-expression") {
-        if (ctx.program.scope.hasBinding(fnName) || ctx.program.scope.hasGlobal(fnName)) {
+        if (!redirectDefaultExpression(ctx, site.exportDecl, fnName, selfRefs)) {
             return
         }
-        const aliasId = ctx.program.scope.generateUidIdentifier(fnName)
-        renameReferences(selfRefs, aliasId.name)
-        const declaration = site.exportDecl.node.declaration as t.Expression
-        site.exportDecl.replaceWithMultiple([
-            constDeclaration(t, fnName, declaration),
-            constDeclaration(t, aliasId, t.identifier(fnName)),
-            t.exportDefaultDeclaration(t.identifier(fnName))
-        ])
     } else {
         return
     }
     ctx.result.aliased.push(fnName)
+}
+
+function redirectDefaultExpression(
+    ctx: Context,
+    exportDecl: NodePath<t.ExportDefaultDeclaration>,
+    fnName: string,
+    selfRefs: NodePath[]
+): boolean {
+    const { t } = ctx
+    if (ctx.program.scope.hasBinding(fnName) || ctx.program.scope.hasGlobal(fnName)) {
+        return false
+    }
+    const aliasId = ctx.program.scope.generateUidIdentifier(fnName)
+    renameReferences(selfRefs, aliasId.name)
+    const declaration = exportDecl.node.declaration as t.Expression
+    exportDecl.replaceWithMultiple([
+        constDeclaration(t, fnName, declaration),
+        constDeclaration(t, aliasId, t.identifier(fnName)),
+        t.exportDefaultDeclaration(t.identifier(fnName))
+    ])
+    return true
 }
 
 function wrapForwardRefCallSites(ctx: Context, name: string): void {
