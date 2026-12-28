@@ -206,6 +206,92 @@ const X: FC<P> = observer(function X(p) {
     })
 })
 
+describe("TypeScript casts", () => {
+    test("components behind `as` and `satisfies` are wrapped", () => {
+        expectTransform(
+            code`
+import { forwardRef, memo } from "react"
+const Card = ((props) => <div />) as CardType
+const Grid = ((props) => <table />) satisfies FC
+export const Select = forwardRef((props, ref) => <select ref={ref} />) as unknown as SelectType
+export default memo((() => <ul />) as FC) as FC`,
+            code`
+import { forwardRef, memo } from "react";
+import { observer } from "mobx-react-lite";
+const Card = observer(function Card(props) {
+  "use no memo";
+
+  return <div />;
+}) as CardType;
+const Grid = observer(function Grid(props) {
+  "use no memo";
+
+  return <table />;
+}) satisfies FC;
+export const Select = observer(forwardRef(function Select(props, ref) {
+  "use no memo";
+
+  return <select ref={ref} />;
+})) as unknown as SelectType;
+export default observer(function Component() {
+  "use no memo";
+
+  return <ul />;
+} as FC) as FC;`
+        )
+    })
+
+    test("a component that is already observed is not wrapped again", () => {
+        expectTransform(
+            code`
+import { observer } from "mobx-react-lite"
+function Todo() { return <li /> }
+const Inline = observer((() => <p />) as FC)
+export const ObservedTodo = observer(Todo as FC) as TodoType`,
+            code`
+import { observer } from "mobx-react-lite";
+function Todo() {
+  "use no memo";
+
+  return <li />;
+}
+const Inline = observer((() => {
+  "use no memo";
+
+  return <p />;
+}) as FC);
+export const ObservedTodo = observer(Todo as FC) as TodoType;`
+        )
+    })
+
+    test("forwardRef applied by reference: the call sites are wrapped", () => {
+        expectTransform(
+            code`
+import { forwardRef } from "react"
+import { observer } from "mobx-react-lite"
+function Input(props, ref) { return <input ref={ref} /> }
+function Area(props, ref) { return <textarea ref={ref} /> }
+export const ForwardedInput = forwardRef(Input as any) as InputType
+export const ForwardedArea = observer(forwardRef(Area) as AreaType)`,
+            code`
+import { forwardRef } from "react";
+import { observer } from "mobx-react-lite";
+function Input(props, ref) {
+  "use no memo";
+
+  return <input ref={ref} />;
+}
+function Area(props, ref) {
+  "use no memo";
+
+  return <textarea ref={ref} />;
+}
+export const ForwardedInput = observer(forwardRef(Input as any)) as InputType;
+export const ForwardedArea = observer(forwardRef(Area) as AreaType);`
+        )
+    })
+})
+
 describe("self references", () => {
     test("recursive function declaration renders the observed component, not the raw function", () => {
         expectTransform(

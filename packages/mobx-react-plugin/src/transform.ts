@@ -92,6 +92,28 @@ export function transformProgram(
     return ctx.result
 }
 
+// `App as React.FC`, `App satisfies React.FC` and `App!` are just `App` at runtime
+function isTypeCast(path: NodePath | null): boolean {
+    return (
+        !!path &&
+        (path.isTSAsExpression() || path.isTSSatisfiesExpression() || path.isTSNonNullExpression())
+    )
+}
+
+function skipCasts(path: NodePath): NodePath {
+    while (isTypeCast(path)) {
+        path = path.get("expression") as NodePath
+    }
+    return path
+}
+
+function outermostCast(path: NodePath): NodePath {
+    while (isTypeCast(path.parentPath)) {
+        path = path.parentPath!
+    }
+    return path
+}
+
 function getWrapperKind(ctx: Context, callee: NodePath): WrapperKind | null {
     const { t } = ctx
     const node = callee.node
@@ -124,8 +146,9 @@ function collectWrapperReferences(ctx: Context): void {
     const bindings = ctx.program.scope.bindings
     for (const name of Object.keys(bindings)) {
         for (const ref of bindings[name].referencePaths) {
-            const call = ref.parentPath
-            if (!call || !call.isCallExpression() || call.node.arguments[0] !== ref.node) {
+            const arg = outermostCast(ref)
+            const call = arg.parentPath
+            if (!call || !call.isCallExpression() || call.node.arguments[0] !== arg.node) {
                 continue
             }
             const kind = getWrapperKind(ctx, call.get("callee"))
@@ -144,7 +167,7 @@ function unwrapWrappers(
     expr: NodePath<t.Expression>
 ): { fn: NodePath<t.FunctionExpression | t.ArrowFunctionExpression>; wrappers: Wrapper[] } | null {
     const wrappers: Wrapper[] = []
-    let current: NodePath = expr
+    let current = skipCasts(expr)
     while (current.isCallExpression()) {
         const kind = getWrapperKind(ctx, current.get("callee"))
         const args = current.get("arguments")
@@ -152,7 +175,7 @@ function unwrapWrappers(
             return null
         }
         wrappers.push({ kind, call: current })
-        current = args[0]
+        current = skipCasts(args[0])
     }
     if (current.isFunctionExpression() || current.isArrowFunctionExpression()) {
         return { fn: current, wrappers }
@@ -969,12 +992,14 @@ function wrapForwardRefCallSites(ctx: Context, name: string): void {
     const { t } = ctx
     let wrapped = false
     for (const call of ctx.forwardRefCalls) {
-        const arg = call.node.arguments[0]
-        if (!t.isIdentifier(arg, { name })) {
+        if (!skipCasts(call.get("arguments")[0]).isIdentifier({ name })) {
             continue
         }
-        const parent = call.parentPath
-        if (parent.isCallExpression() && getWrapperKind(ctx, parent.get("callee")) === "observer") {
+        const parent = outermostCast(call).parentPath
+        if (
+            parent?.isCallExpression() &&
+            getWrapperKind(ctx, parent.get("callee")) === "observer"
+        ) {
             continue
         }
         const variableName = moduleVariableName(ctx, call)
