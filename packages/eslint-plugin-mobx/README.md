@@ -42,6 +42,7 @@ Makes sure that `makeObservable` annotates all fields defined on class or object
 To exclude a field, annotate it using `field: false`.<br>
 Members with MobX decorators are skipped, they are already annotated.<br>
 ES private members (`#field`) are skipped, `makeObservable` can't annotate them. If one needs to be observable, use `@observable accessor #field` or a TypeScript `private` field instead.<br>
+TypeScript `declare` and `abstract` fields are skipped, they don't exist yet when the constructor runs. Annotate them in the class that defines them.<br>
 Also reports `makeObservable` called without annotations, which throws in MobX 7.<br>
 Does not support fields introduced by constructor (`this.foo = 5`).<br>
 Does not warn about annotated non-existing fields (there is a runtime check, but the autofix removing the field could be handy...).<br>

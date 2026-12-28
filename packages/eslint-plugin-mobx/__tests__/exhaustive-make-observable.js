@@ -495,6 +495,60 @@ class C {
 `
 }
 
+// `declare` and `abstract` fields are not emitted, so `makeObservable` can't find them
+const validTypeOnlyFields = [
+    `
+class C {
+  declare declared: number
+  plain = 1
+
+  constructor() {
+    makeObservable(this, { plain: true })
+  }
+}
+`,
+    `
+abstract class C {
+  abstract field: number
+  protected abstract readonly other: string
+  plain = 1
+
+  constructor() {
+    makeObservable(this, { plain: true })
+  }
+}
+`
+].map(code => ({ code }))
+
+// Abstract getters and methods are on the prototype of the subclass, so they can be annotated
+const invalidAbstract = {
+    code: `
+abstract class C {
+  abstract field: number
+  abstract get double(): number
+  abstract reset(): void
+  plain = 1
+
+  constructor() {
+    makeObservable(this, { plain: true })
+  }
+}
+`,
+    errors: [{ messageId: "missingAnnotation", data: { keyList: "`double`, `reset`" } }],
+    output: `
+abstract class C {
+  abstract field: number
+  abstract get double(): number
+  abstract reset(): void
+  plain = 1
+
+  constructor() {
+    makeObservable(this, { double: true, reset: true,  plain: true })
+  }
+}
+`
+}
+
 tester.run("exhaustive-make-observable", rule, {
     valid: [
         ...valid1,
@@ -502,6 +556,7 @@ tester.run("exhaustive-make-observable", rule, {
         valid3,
         ...validKeyless,
         ...validQuotedKeys,
+        ...validTypeOnlyFields,
         "const annotations = { cache: false }; makeObservable({ cache: [] }, annotations)",
         "makeObservable({ cache: [] }, getAnnotations())"
     ],
@@ -519,6 +574,7 @@ tester.run("exhaustive-make-observable", rule, {
         invalidQuotedKey,
         invalidComputedKey,
         ...invalidProtoKeys,
-        invalidMixedKeyAccessors
+        invalidMixedKeyAccessors,
+        invalidAbstract
     ]
 })
