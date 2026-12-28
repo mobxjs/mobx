@@ -94,14 +94,10 @@ export function transformProgram(
 
 // `App as React.FC`, `App satisfies React.FC` and `App!` are just `App` at runtime
 function isTypeCast(path: NodePath | null): boolean {
-    switch (path?.node.type) {
-        case "TSAsExpression":
-        case "TSSatisfiesExpression":
-        case "TSNonNullExpression":
-        case "TSTypeAssertion":
-            return true
-    }
-    return false
+    return (
+        !!path &&
+        (path.isTSAsExpression() || path.isTSSatisfiesExpression() || path.isTSNonNullExpression())
+    )
 }
 
 function skipCasts(path: NodePath): NodePath {
@@ -118,16 +114,8 @@ function outermostCast(path: NodePath): NodePath {
     return path
 }
 
-// The call that has `path` as its first argument
-function callWithArgument(path: NodePath): CallPath | null {
-    const arg = outermostCast(path)
-    const call = arg.parentPath
-    return call?.isCallExpression() && call.node.arguments[0] === arg.node ? call : null
-}
-
 function getWrapperKind(ctx: Context, callee: NodePath): WrapperKind | null {
     const { t } = ctx
-    callee = skipCasts(callee)
     const node = callee.node
     if (t.isIdentifier(node)) {
         if (node.name === OBSERVER_NAME || node.name === ctx.observerLocal) {
@@ -145,7 +133,8 @@ function getWrapperKind(ctx: Context, callee: NodePath): WrapperKind | null {
         }
         if (
             (property === "forwardRef" || property === "memo") &&
-            skipCasts(callee.get("object") as NodePath).isIdentifier({ name: "React" })
+            t.isIdentifier(node.object) &&
+            node.object.name === "React"
         ) {
             return property
         }
@@ -157,8 +146,9 @@ function collectWrapperReferences(ctx: Context): void {
     const bindings = ctx.program.scope.bindings
     for (const name of Object.keys(bindings)) {
         for (const ref of bindings[name].referencePaths) {
-            const call = callWithArgument(ref)
-            if (!call) {
+            const arg = outermostCast(ref)
+            const call = arg.parentPath
+            if (!call || !call.isCallExpression() || call.node.arguments[0] !== arg.node) {
                 continue
             }
             const kind = getWrapperKind(ctx, call.get("callee"))
@@ -737,7 +727,7 @@ function collectSelfReferences(ctx: Context, candidate: Candidate, fnName: strin
     const { fn, binding, name } = candidate
     if (binding && name === fnName) {
         for (const ref of binding.referencePaths) {
-            if (ref.isDescendant(fn) && !isDirectCall(ref)) {
+            if (ref.isDescendant(fn)) {
                 refs.push(ref)
             }
         }
@@ -748,22 +738,10 @@ function collectSelfReferences(ctx: Context, candidate: Candidate, fnName: strin
     return refs
 }
 
-// `Tree()` needs the raw function, because an observed component can't be called
-function isDirectCall(ref: NodePath): boolean {
-    const callee = outermostCast(ref)
-    const call = callee.parentPath
-    return (
-        (!!call?.isCallExpression() || !!call?.isOptionalCallExpression()) &&
-        call.node.callee === callee.node
-    )
-}
-
 function ownNameReferences(fn: FunctionPath): NodePath[] {
     const id = fn.isFunctionExpression() ? fn.node.id : null
     const local = id ? fn.scope.getBinding(id.name) : undefined
-    return local && local.kind === "local"
-        ? local.referencePaths.filter(ref => !isDirectCall(ref))
-        : []
+    return local && local.kind === "local" ? local.referencePaths : []
 }
 
 function copyFunctionMeta(from: t.Function, to: t.FunctionExpression): void {
@@ -864,7 +842,6 @@ function wrapComponent(ctx: Context, candidate: Candidate): void {
         }
     } else {
         const expr = fn as NodePath<t.FunctionExpression | t.ArrowFunctionExpression>
-        const ownRefs = site.kind === "default-expression" ? ownNameReferences(fn) : []
         let fnNode: t.Expression = expr.node
         if (expr.isArrowFunctionExpression() && fnName !== null) {
             fnNode = buildFunctionExpression(ctx, expr.node, fnName)
@@ -891,9 +868,6 @@ function wrapComponent(ctx: Context, candidate: Candidate): void {
                 stmt = stmt.parentPath
             }
             stmt.insertAfter(aliasDecl)
-        }
-        if (site.kind === "default-expression" && ownRefs.length > 0) {
-            redirectDefaultExpression(ctx, site.exportDecl, fnName!, ownRefs)
         }
     }
 
@@ -939,30 +913,34 @@ function redirectObservedSelfReferences(
             return
         }
         const selfRefs = [
-            ...binding.referencePaths.filter(ref => ref.isDescendant(fn) && !isDirectCall(ref)),
+            ...binding.referencePaths.filter(ref => ref.isDescendant(fn)),
             ...ownNameReferences(fn)
         ]
         if (selfRefs.length === 0) {
             return
         }
         const observerCalls = binding.referencePaths.filter(ref => {
-            const call = callWithArgument(ref)
-            return call !== null && getWrapperKind(ctx, call.get("callee")) === "observer"
+            const parent = ref.parentPath
+            return (
+                parent !== null &&
+                parent.isCallExpression() &&
+                parent.node.arguments[0] === ref.node &&
+                getWrapperKind(ctx, parent.get("callee")) === "observer"
+            )
         })
         if (observerCalls.length !== 1) {
             return
         }
-        const call = callWithArgument(observerCalls[0])!
-        const observed = outermostCast(call) as NodePath<t.Expression>
-        const owner = observed.parentPath!
+        const call = observerCalls[0].parentPath as CallPath
+        const owner = call.parentPath
         const variableName = moduleVariableName(ctx, call)
         let observedName: string
         if (variableName !== null) {
             observedName = variableName
-        } else if (owner.isExportDefaultDeclaration() && owner.node.declaration === observed.node) {
+        } else if (owner.isExportDefaultDeclaration() && owner.node.declaration === call.node) {
             observedName = uniqueComponentName(ctx, `${name}Observer`)
             owner.replaceWithMultiple([
-                constDeclaration(t, observedName, observed.node),
+                constDeclaration(t, observedName, call.node),
                 t.exportDefaultDeclaration(t.identifier(observedName))
             ])
         } else {
@@ -993,34 +971,21 @@ function redirectObservedSelfReferences(
         }
         stmt.insertAfter(constDeclaration(t, aliasId, t.identifier(name)))
     } else if (site.kind === "default-expression") {
-        if (!redirectDefaultExpression(ctx, site.exportDecl, fnName, selfRefs)) {
+        if (ctx.program.scope.hasBinding(fnName) || ctx.program.scope.hasGlobal(fnName)) {
             return
         }
+        const aliasId = ctx.program.scope.generateUidIdentifier(fnName)
+        renameReferences(selfRefs, aliasId.name)
+        const declaration = site.exportDecl.node.declaration as t.Expression
+        site.exportDecl.replaceWithMultiple([
+            constDeclaration(t, fnName, declaration),
+            constDeclaration(t, aliasId, t.identifier(fnName)),
+            t.exportDefaultDeclaration(t.identifier(fnName))
+        ])
     } else {
         return
     }
     ctx.result.aliased.push(fnName)
-}
-
-function redirectDefaultExpression(
-    ctx: Context,
-    exportDecl: NodePath<t.ExportDefaultDeclaration>,
-    fnName: string,
-    selfRefs: NodePath[]
-): boolean {
-    const { t } = ctx
-    if (ctx.program.scope.hasBinding(fnName) || ctx.program.scope.hasGlobal(fnName)) {
-        return false
-    }
-    const aliasId = ctx.program.scope.generateUidIdentifier(fnName)
-    renameReferences(selfRefs, aliasId.name)
-    const declaration = exportDecl.node.declaration as t.Expression
-    exportDecl.replaceWithMultiple([
-        constDeclaration(t, fnName, declaration),
-        constDeclaration(t, aliasId, t.identifier(fnName)),
-        t.exportDefaultDeclaration(t.identifier(fnName))
-    ])
-    return true
 }
 
 function wrapForwardRefCallSites(ctx: Context, name: string): void {
@@ -1030,8 +995,11 @@ function wrapForwardRefCallSites(ctx: Context, name: string): void {
         if (!skipCasts(call.get("arguments")[0]).isIdentifier({ name })) {
             continue
         }
-        const parent = callWithArgument(call)
-        if (parent && getWrapperKind(ctx, parent.get("callee")) === "observer") {
+        const parent = outermostCast(call).parentPath
+        if (
+            parent?.isCallExpression() &&
+            getWrapperKind(ctx, parent.get("callee")) === "observer"
+        ) {
             continue
         }
         const variableName = moduleVariableName(ctx, call)
@@ -1047,11 +1015,10 @@ function wrapForwardRefCallSites(ctx: Context, name: string): void {
 }
 
 function moduleVariableName(ctx: Context, call: CallPath): string | null {
-    const init = outermostCast(call)
-    const declarator = init.parentPath
+    const declarator = call.parentPath
     if (
-        declarator?.isVariableDeclarator() &&
-        declarator.node.init === init.node &&
+        declarator.isVariableDeclarator() &&
+        declarator.node.init === call.node &&
         ctx.t.isIdentifier(declarator.node.id) &&
         declarator.scope === ctx.program.scope
     ) {

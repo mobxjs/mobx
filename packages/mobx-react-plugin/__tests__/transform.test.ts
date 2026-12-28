@@ -246,10 +246,8 @@ export default observer(function Component() {
             code`
 import { observer } from "mobx-react-lite"
 function Todo() { return <li /> }
-function Tree() { return <Tree /> }
 const Inline = observer((() => <p />) as FC)
-export const ObservedTodo = (observer as any)(Todo as FC)
-export default observer(Tree as FC) as TreeType`,
+export const ObservedTodo = observer(Todo as FC) as TodoType`,
             code`
 import { observer } from "mobx-react-lite";
 function Todo() {
@@ -257,33 +255,26 @@ function Todo() {
 
   return <li />;
 }
-function Tree() {
-  "use no memo";
-
-  return <TreeObserver />;
-}
 const Inline = observer((() => {
   "use no memo";
 
   return <p />;
 }) as FC);
-export const ObservedTodo = (observer as any)(Todo as FC);
-const TreeObserver = observer(Tree as FC) as TreeType;
-export default TreeObserver;`
+export const ObservedTodo = observer(Todo as FC) as TodoType;`
         )
     })
 
     test("forwardRef applied by reference: the call sites are wrapped", () => {
         expectTransform(
             code`
-import React, { forwardRef } from "react"
+import { forwardRef } from "react"
 import { observer } from "mobx-react-lite"
 function Input(props, ref) { return <input ref={ref} /> }
 function Area(props, ref) { return <textarea ref={ref} /> }
 export const ForwardedInput = forwardRef(Input as any) as InputType
-export const ForwardedArea = observer((React as any).forwardRef(Area) as AreaType)`,
+export const ForwardedArea = observer(forwardRef(Area) as AreaType)`,
             code`
-import React, { forwardRef } from "react";
+import { forwardRef } from "react";
 import { observer } from "mobx-react-lite";
 function Input(props, ref) {
   "use no memo";
@@ -296,7 +287,7 @@ function Area(props, ref) {
   return <textarea ref={ref} />;
 }
 export const ForwardedInput = observer(forwardRef(Input as any)) as InputType;
-export const ForwardedArea = observer((React as any).forwardRef(Area) as AreaType);`
+export const ForwardedArea = observer(forwardRef(Area) as AreaType);`
         )
     })
 })
@@ -353,79 +344,6 @@ const Tree = observer(function Tree({
 });
 const _Tree = Tree;
 export default Tree;`
-        )
-    })
-
-    test("recursive function expression as default export", () => {
-        expectTransform(
-            code`
-export default (function Tree({ node }) { return <Tree node={node.child} /> }) as TreeType`,
-            code`
-import { observer } from "mobx-react-lite";
-const Tree = observer(function Tree({
-  node
-}) {
-  "use no memo";
-
-  return <_Tree node={node.child} />;
-}) as TreeType;
-const _Tree = Tree;
-export default Tree;`
-        )
-        expectTransform(
-            code`
-import { memo } from "react"
-export default memo(function Tree({ node }) { return <Tree node={node.child} /> })`,
-            code`
-import { memo } from "react";
-import { observer } from "mobx-react-lite";
-const Tree = observer(function Tree({
-  node
-}) {
-  "use no memo";
-
-  return <_Tree node={node.child} />;
-});
-const _Tree = Tree;
-export default Tree;`
-        )
-    })
-
-    test("a direct recursive call keeps the raw function", () => {
-        expectTransform(
-            code`
-import { memo } from "react"
-export default memo(function Tree({ n }) { return n > 1 ? Tree({ n: n - 1 }) : Tree?.({ n: 0 }) ?? <hr /> })`,
-            code`
-import { memo } from "react";
-import { observer } from "mobx-react-lite";
-export default observer(function Tree({
-  n
-}) {
-  "use no memo";
-
-  return n > 1 ? Tree({
-    n: n - 1
-  }) : Tree?.({
-    n: 0
-  }) ?? <hr />;
-});`
-        )
-        expectTransform(
-            code`
-function Tree({ n }) { return n ? Tree({ n: n - 1 }) : <Tree n={1} /> }`,
-            code`
-import { observer } from "mobx-react-lite";
-const Tree = observer(function Tree({
-  n
-}) {
-  "use no memo";
-
-  return n ? Tree({
-    n: n - 1
-  }) : <_Tree n={1} />;
-});
-const _Tree = Tree;`
         )
     })
 })
