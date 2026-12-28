@@ -1440,3 +1440,89 @@ test('initialization should not violate `enforceActions: "always"` - discussion 
     configure({ enforceActions: "always" })
     observable(new Map([["x", "x"]]))
 })
+
+test("key entries are cleaned up after a computed is read in an action", () => {
+    const x = map({ a: 1 })
+    const key = mobx.observable.box("a")
+    const value = mobx.computed(() => x.get(key.get()))
+
+    const values = []
+    mobx.runInAction(() => {
+        values.push(value.get())
+        key.set("b")
+        values.push(value.get())
+        // the entry is still needed here, the computed depends on it
+        x.set("b", 2)
+        values.push(value.get())
+    })
+    expect(values).toEqual([1, undefined, 2])
+    expect(Array.from(x.hasMap_.keys())).toEqual([])
+
+    // an entry that is still observed elsewhere stays
+    const events = []
+    const disposer = autorun(() => {
+        events.push(x.has("b"))
+    })
+    mobx.runInAction(() => value.get())
+    expect(Array.from(x.hasMap_.keys())).toEqual(["b"])
+    x.delete("b")
+    expect(events).toEqual([true, false])
+
+    disposer()
+    expect(Array.from(x.hasMap_.keys())).toEqual([])
+})
+
+test("listeners on a map entry created by a computed in an action are paired", () => {
+    const x = map()
+    const value = mobx.computed(() => x.has("a"))
+    const events = []
+    const listen = () => {
+        mobx.onBecomeObserved(x, "a", () => events.push("observed"))
+        mobx.onBecomeUnobserved(x, "a", () => events.push("unobserved"))
+    }
+
+    // nothing observes the entry
+    mobx.runInAction(() => {
+        value.get()
+        listen()
+    })
+    expect(events).toEqual([])
+    expect(Array.from(x.hasMap_.keys())).toEqual([])
+
+    // a reaction starts to observe the cached computed
+    let disposer
+    mobx.runInAction(() => {
+        value.get()
+        listen()
+        disposer = autorun(() => value.get())
+    })
+    expect(events).toEqual(["observed"])
+    disposer()
+    expect(events).toEqual(["observed", "unobserved"])
+    expect(Array.from(x.hasMap_.keys())).toEqual([])
+})
+
+test("a new map entry survives a cleanup that is repeated after an error", () => {
+    const x = map()
+    const box = mobx.observable.box(0)
+    const stopKey = autorun(() => x.has("a"))
+    const stopBox = autorun(() => box.get())
+    const stopListening = mobx.onBecomeUnobserved(box, () => {
+        throw new Error("Oops")
+    })
+    expect(() =>
+        mobx.runInAction(() => {
+            stopKey()
+            stopBox()
+        })
+    ).toThrow("Oops")
+    stopListening()
+
+    const events = []
+    const disposer = autorun(() => {
+        events.push(x.has("a"))
+    })
+    x.set("a", 1)
+    expect(events).toEqual([false, true])
+    disposer()
+})
