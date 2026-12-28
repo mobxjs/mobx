@@ -140,7 +140,7 @@ If you are using React, you can make your function components reactive by wrappi
 
 ```javascript
 import * as React from "react"
-import { render } from "react-dom"
+import { createRoot } from "react-dom/client"
 import { observer } from "mobx-react-lite"
 
 const TodoListView = observer(({ todoList }) => (
@@ -162,7 +162,7 @@ const TodoView = observer(({ todo }) => (
 ))
 
 const store = new TodoList([new Todo("Get Coffee"), new Todo("Write simpler code")])
-render(<TodoListView todoList={store} />, document.getElementById("root"))
+createRoot(document.getElementById("root")).render(<TodoListView todoList={store} />)
 ```
 
 `observer` converts React components into derivations of the data they render.

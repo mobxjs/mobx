@@ -108,7 +108,7 @@ So what does code that uses MobX look like?
 
 ```javascript
 import React from "react"
-import ReactDOM from "react-dom"
+import { createRoot } from "react-dom/client"
 import { makeAutoObservable } from "mobx"
 import { observer } from "mobx-react-lite"
 
@@ -128,7 +128,7 @@ const TimerView = observer(({ timer }) => (
     <button onClick={() => timer.reset()}>Seconds passed: {timer.secondsPassed}</button>
 ))
 
-ReactDOM.render(<TimerView timer={myTimer} />, document.body)
+createRoot(document.body).render(<TimerView timer={myTimer} />)
 
 // Update the 'Seconds passed: X' text every second.
 setInterval(() => {
