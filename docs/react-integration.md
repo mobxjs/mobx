@@ -22,7 +22,7 @@ While MobX works independently from React, they are most commonly used together.
 
 ```javascript
 import React from "react"
-import ReactDOM from "react-dom"
+import { createRoot } from "react-dom/client"
 import { makeAutoObservable } from "mobx"
 import { observer } from "mobx-react-lite"
 
@@ -44,7 +44,7 @@ const myTimer = new Timer()
 // to any future change in an observable it used before.
 const TimerView = observer(({ timer }) => <span>Seconds passed: {timer.secondsPassed}</span>)
 
-ReactDOM.render(<TimerView timer={myTimer} />, document.body)
+createRoot(document.body).render(<TimerView timer={myTimer} />)
 
 setInterval(() => {
     myTimer.increaseTimer()
@@ -84,7 +84,7 @@ const myTimer = new Timer() // See the Timer definition above.
 const TimerView = observer(({ timer }) => <span>Seconds passed: {timer.secondsPassed}</span>)
 
 // Pass myTimer as a prop.
-ReactDOM.render(<TimerView timer={myTimer} />, document.body)
+createRoot(document.body).render(<TimerView timer={myTimer} />)
 ```
 
 <!--using global variables-->
@@ -98,7 +98,7 @@ const myTimer = new Timer() // See the Timer definition above.
 // No props, `myTimer` is directly consumed from the closure.
 const TimerView = observer(() => <span>Seconds passed: {myTimer.secondsPassed}</span>)
 
-ReactDOM.render(<TimerView />, document.body)
+createRoot(document.body).render(<TimerView />)
 ```
 
 Using observables directly works very well, but since this typically introduces module state, this pattern might complicate unit testing. Instead, we recommend using React Context instead.
@@ -121,11 +121,10 @@ const TimerView = observer(() => {
     )
 })
 
-ReactDOM.render(
+createRoot(document.body).render(
     <TimerContext.Provider value={new Timer()}>
         <TimerView />
-    </TimerContext.Provider>,
-    document.body
+    </TimerContext.Provider>
 )
 ```
 
@@ -153,7 +152,7 @@ const TimerView = observer(() => {
     return <span>Seconds passed: {timer.secondsPassed}</span>
 })
 
-ReactDOM.render(<TimerView />, document.body)
+createRoot(document.body).render(<TimerView />)
 ```
 
 If you want to automatically update the timer like we did in the original example,
@@ -192,7 +191,7 @@ const TimerView = observer(() => {
     return <span>Seconds passed: {timer.secondsPassed}</span>
 })
 
-ReactDOM.render(<TimerView />, document.body)
+createRoot(document.body).render(<TimerView />)
 ```
 
 <!--`useLocalObservable` hook-->
@@ -213,7 +212,7 @@ const TimerView = observer(() => {
     return <span>Seconds passed: {timer.secondsPassed}</span>
 })
 
-ReactDOM.render(<TimerView />, document.body)
+createRoot(document.body).render(<TimerView />)
 ```
 
 <!--END_DOCUSAURUS_CODE_TABS-->
@@ -244,7 +243,7 @@ as follows, because the `.secondsPassed` is not read inside the `observer` compo
 ```javascript
 const TimerView = observer(({ secondsPassed }) => <span>Seconds passed: {secondsPassed}</span>)
 
-React.render(<TimerView secondsPassed={myTimer.secondsPassed} />, document.body)
+createRoot(document.body).render(<TimerView secondsPassed={myTimer.secondsPassed} />)
 ```
 
 Note that this is a different mindset from other libraries like `react-redux`, where it is a good practice to dereference early and pass primitives down, to better leverage memoization.
@@ -461,7 +460,7 @@ const TimerView = observer(({ offset = 0 }) => {
     return <span>Seconds passed: {timer.offsetTime}</span>
 })
 
-ReactDOM.render(<TimerView />, document.body)
+createRoot(document.body).render(<TimerView />)
 ```
 
 In practice you will rarely need this pattern, since
@@ -478,8 +477,9 @@ With MobX that isn't really needed, since MobX has already a way to automaticall
 Combining `autorun` and coupling it to the life-cycle of the component using `useEffect` is luckily straightforward:
 
 ```javascript
+import { autorun } from "mobx"
 import { observer, useLocalObservable } from "mobx-react-lite"
-import { useState } from "react"
+import { useEffect } from "react"
 
 const TimerView = observer(() => {
     const timer = useLocalObservable(() => ({
@@ -509,7 +509,7 @@ const TimerView = observer(() => {
     return <span>Seconds passed: {timer.secondsPassed}</span>
 })
 
-ReactDOM.render(<TimerView />, document.body)
+createRoot(document.body).render(<TimerView />)
 ```
 
 Note that we return the disposer created by `autorun` from our effect function.
