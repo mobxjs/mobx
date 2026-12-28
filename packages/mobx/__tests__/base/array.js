@@ -959,3 +959,34 @@ test("accessing out of bound indices is supported", () => {
     expect(array.length).toBe(1002)
     expect(array[1001]).toBe("foo")
 })
+
+test("fill and copyWithin do not subscribe the running derivation to the array", () => {
+    const array = observable([1, 2, 3, 4])
+    let runCount = 0
+    const d = autorun(() => {
+        runCount++
+        array.fill(0, 2)
+        array.copyWithin(0, 2)
+    })
+    expect(runCount).toBe(1)
+    expect(array.slice()).toEqual([0, 0, 0, 0])
+
+    array[0] = 1
+    array.push(5)
+
+    expect(runCount).toBe(1)
+    expect(array.slice()).toEqual([1, 0, 0, 0, 5])
+    d()
+})
+
+test("fill and copyWithin do not warn with observableRequiresReaction", () => {
+    mobx.configure({ observableRequiresReaction: true })
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => {})
+    const array = observable([1, 2, 3, 4, 5])
+
+    expect(array.fill(0, -2)).toBe(array)
+    expect(array.copyWithin(1, 0, 2)).toBe(array)
+
+    expect(warn).not.toHaveBeenCalled()
+    expect(array.slice()).toEqual([1, 1, 2, 0, 0])
+})

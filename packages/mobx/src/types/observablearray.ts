@@ -22,7 +22,11 @@ import {
     die,
     globalState,
     initObservable,
-    arrayFrom
+    arrayFrom,
+    untrackedStart,
+    untrackedEnd,
+    allowStateReadsStart,
+    allowStateReadsEnd
 } from "../internal"
 
 const SPLICE = "splice"
@@ -498,6 +502,9 @@ addArrayExtension("toReversed", mapLikeFunc)
 // reduce
 addArrayExtension("reduce", reduceLikeFunc)
 addArrayExtension("reduceRight", reduceLikeFunc)
+// mutate in place
+addArrayExtension("copyWithin", mutatorFunc)
+addArrayExtension("fill", mutatorFunc)
 
 function addArrayExtension(funcName, funcFactory) {
     if (typeof Array.prototype[funcName] === "function") {
@@ -516,6 +523,21 @@ function iteratorFunc(funcName) {
         }
         adm.atom_.reportObserved()
         return adm.values_[funcName]()
+    }
+}
+
+// In-place mutations: like splice/push, don't subscribe the running derivation to the array
+function mutatorFunc(funcName) {
+    const nativeFunc = Array.prototype[funcName]
+    return function () {
+        const prevDerivation = untrackedStart()
+        const prevAllowStateReads = allowStateReadsStart(true)
+        try {
+            return nativeFunc.apply(this, arguments)
+        } finally {
+            allowStateReadsEnd(prevAllowStateReads)
+            untrackedEnd(prevDerivation)
+        }
     }
 }
 
