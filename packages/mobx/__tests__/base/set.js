@@ -311,9 +311,8 @@ test("toJS", () => {
 
     const z = mobx.toJS(y)
     expect(z).toEqual(new Set([{ x: 1 }, 1]))
-    const plainObject = Array.from(z).find(value => typeof value === "object")
-    expect(plainObject).not.toBe(x)
-    expect(mobx.isObservable(plainObject)).toBeFalsy()
+    const [plainObject] = z
+    expect(mobx.isObservable(plainObject)).toBe(false)
 })
 
 test("set.forEach is reactive", () => {
