@@ -346,6 +346,28 @@ test("when accepts frozen options and clears the timeout after the effect runs",
     }
 })
 
+test("when calls the timeout handler on the original options", () => {
+    jest.useFakeTimers()
+    try {
+        const options = { timeout: 100, onError: jest.fn() }
+        mobx.when(() => false, jest.fn(), options)
+        jest.advanceTimersByTime(100)
+        expect(options.onError.mock.contexts[0]).toBe(options)
+    } finally {
+        jest.useRealTimers()
+    }
+})
+
+test("when observes an inherited abort signal", () => {
+    const controller = new AbortController()
+    const ready = mobx.observable.box(false)
+    const effect = jest.fn()
+    mobx.when(() => ready.get(), effect, Object.create({ signal: controller.signal }))
+    controller.abort()
+    mobx.runInAction(() => ready.set(true))
+    expect(effect).not.toHaveBeenCalled()
+})
+
 test("whenWithTimeout should clear the timer when disposed early", () => {
     jest.useFakeTimers()
     try {

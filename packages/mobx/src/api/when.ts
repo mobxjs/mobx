@@ -1,5 +1,7 @@
 import {
     $mobx,
+    EMPTY_OBJECT,
+    IAutorunOptions,
     IReactionDisposer,
     IReactionPublic,
     Lambda,
@@ -37,10 +39,14 @@ export function when(predicate: any, arg1?: any, arg2?: any): any {
     ) {
         return whenPromise(predicate, arg1)
     }
-    return _when(predicate, arg1, assign({}, arg2))
+    return _when(predicate, arg1, arg2 || EMPTY_OBJECT)
 }
 
 function _when(predicate: () => boolean, effect: Lambda, opts: IWhenOptions): IReactionDisposer {
+    const name = __DEV__ ? opts.name || "When@" + getNextId() : "When"
+    // Read inherited options too, and keep opts as the receiver for timeout errors.
+    const { onError, requiresObservable, signal, delay, scheduler }: IAutorunOptions = opts
+    const autorunOptions = { name, onError, requiresObservable, signal, delay, scheduler }
     let timeoutHandle: any
     if (typeof opts.timeout === "number") {
         const error = new Error("WHEN_TIMEOUT")
@@ -56,9 +62,8 @@ function _when(predicate: () => boolean, effect: Lambda, opts: IWhenOptions): IR
         }, opts.timeout)
     }
 
-    opts.name = __DEV__ ? opts.name || "When@" + getNextId() : "When"
     const effectAction = createAction(
-        __DEV__ ? opts.name + "-effect" : "When-effect",
+        __DEV__ ? name + "-effect" : "When-effect",
         effect as Function
     )
     // eslint-disable-next-line
@@ -72,7 +77,7 @@ function _when(predicate: () => boolean, effect: Lambda, opts: IWhenOptions): IR
             }
             effectAction()
         }
-    }, opts)
+    }, autorunOptions)
     if (timeoutHandle) {
         const reaction = disposer[$mobx]
         if (reaction.isDisposed) {
