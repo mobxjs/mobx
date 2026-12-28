@@ -23,8 +23,8 @@ export function onBecomeObserved(
         | IObservableValue<any>,
     listener: Lambda
 ): Lambda
-export function onBecomeObserved<K, V = any>(
-    value: ObservableMap<K, V> | Object,
+export function onBecomeObserved<T extends ObservableMap | Object, K extends keyof T = keyof T>(
+    value: T,
     property: K,
     listener: Lambda
 ): Lambda
@@ -42,8 +42,8 @@ export function onBecomeUnobserved(
         | IObservableValue<any>,
     listener: Lambda
 ): Lambda
-export function onBecomeUnobserved<K, V = any>(
-    value: ObservableMap<K, V> | Object,
+export function onBecomeUnobserved<T extends ObservableMap | Object, K extends keyof T = keyof T>(
+    value: T,
     property: K,
     listener: Lambda
 ): Lambda
