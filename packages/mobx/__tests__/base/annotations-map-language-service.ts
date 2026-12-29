@@ -3,10 +3,10 @@ import * as path from "path"
 import * as ts from "typescript"
 
 test("#4807 rename of a member includes its annotation key", () => {
-    const mobx = path.resolve(__dirname, "../../src/mobx").replace(/\\/g, "/")
-    const fileName = path.resolve(__dirname, "__language-service-fixture__.ts")
+    // TypeScript always passes `/`-separated paths to the host, also on Windows
+    const fileName = path.resolve(__dirname, "__language-service-fixture__.ts").replace(/\\/g, "/")
     const source = `
-import { makeObservable, makeAutoObservable, observable, computed, action } from "${mobx}"
+import { makeObservable, makeAutoObservable, observable, computed, action } from "../../src/mobx"
 
 class Store {
     value = 1
