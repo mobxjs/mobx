@@ -71,7 +71,7 @@
         "oxc-transform-react": "0.164.0"
     },
     "scripts": {
-        "prebuild": "rm -rf dist",
+        "prebuild": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
         "build": "tsc",
         "test": "jest",
         "test:types": "tsc --noEmit",
