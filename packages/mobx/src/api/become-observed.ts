@@ -13,9 +13,11 @@ import {
 const ON_BECOME_OBSERVED = "onBO"
 const ON_BECOME_UNOBSERVED = "onBUO"
 
-type ObservableObjectOrMapKey<T extends ObservableMap | object> = T extends ObservableMap<infer K>
-    ? K
-    : keyof T
+type ObservableMapKey<T extends ObservableMap> = T extends ObservableMap<infer K> ? K : never
+
+type ObservableMapKeys<T> = T extends ObservableMap<infer K> ? K : never
+type ObjectKeys<T> = T extends ObservableMap ? never : keyof T
+type ObservableObjectOrMapKey<T> = ObservableMapKeys<T> & ObjectKeys<T>
 
 export function onBecomeObserved(
     value:
@@ -27,6 +29,10 @@ export function onBecomeObserved(
         | IObservableValue<any>,
     listener: Lambda
 ): Lambda
+export function onBecomeObserved<
+    T extends ObservableMap,
+    K extends ObservableMapKey<T> = ObservableMapKey<T>
+>(value: T, property: K, listener: Lambda): Lambda
 export function onBecomeObserved<
     T extends ObservableMap | object,
     K extends ObservableObjectOrMapKey<T> = ObservableObjectOrMapKey<T>
@@ -50,6 +56,10 @@ export function onBecomeUnobserved(
         | IObservableValue<any>,
     listener: Lambda
 ): Lambda
+export function onBecomeUnobserved<
+    T extends ObservableMap,
+    K extends ObservableMapKey<T> = ObservableMapKey<T>
+>(value: T, property: K, listener: Lambda): Lambda
 export function onBecomeUnobserved<
     T extends ObservableMap | object,
     K extends ObservableObjectOrMapKey<T> = ObservableObjectOrMapKey<T>
