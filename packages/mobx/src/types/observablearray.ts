@@ -22,7 +22,8 @@ import {
     die,
     globalState,
     initObservable,
-    arrayFrom
+    arrayFrom,
+    ownKeys
 } from "../internal"
 
 const SPLICE = "splice"
@@ -103,6 +104,11 @@ const arrayTraps = {
             adm.set_(parseInt(name), value)
         }
         return true
+    },
+    // Used by Object.keys/values/entries, object spread and for...in
+    ownKeys(target) {
+        target[$mobx].atom_.reportObserved()
+        return ownKeys(target)
     },
     preventExtensions() {
         die(15)

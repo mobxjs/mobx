@@ -959,3 +959,31 @@ test("accessing out of bound indices is supported", () => {
     expect(array.length).toBe(1002)
     expect(array[1001]).toBe("foo")
 })
+
+test.each([
+    ["Object.keys", array => Object.keys(array)],
+    ["Object.values", array => Object.values(array)],
+    ["Object.entries", array => Object.entries(array)],
+    ["object spread", array => ({ ...array })],
+    [
+        "for...in",
+        array => {
+            const keys = []
+            for (const key in array) keys.push(key)
+            return keys
+        }
+    ]
+])("%s tracks the array", (_, read) => {
+    const array = observable([])
+    const seen = []
+    const dispose = autorun(() => seen.push(read(array)))
+
+    array.push("a")
+    array.push("b")
+    array.pop()
+    array.clear()
+    dispose()
+    array.push("c")
+
+    expect(seen).toEqual([[], ["a"], ["a", "b"], ["a"], []].map(read))
+})
