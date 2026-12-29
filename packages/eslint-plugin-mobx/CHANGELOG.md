@@ -1,5 +1,11 @@
 # eslint-plugin-mobx
 
+## 1.0.2
+
+### Patch Changes
+
+-   [`5068808eca020a7c3ed9a329da206865b0ac6c27`](https://github.com/mobxjs/mobx/commit/5068808eca020a7c3ed9a329da206865b0ac6c27) [#4838](https://github.com/mobxjs/mobx/pull/4838) Thanks [@garvit-pandia](https://github.com/garvit-pandia)! - `exhaustive-make-observable` skips TypeScript `declare` and `abstract` fields. They don't exist when the constructor runs, so the `field: true` that the autofix added made `makeObservable` throw "Field not found". Abstract getters and methods are still reported.
+
 ## 1.0.1
 
 ### Patch Changes
