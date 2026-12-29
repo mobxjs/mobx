@@ -584,6 +584,48 @@ test("#4845 - pending keys do not allocate a listener Set per key", () => {
     expect(map.hasMap_.has("missing")).toBe(false)
 })
 
+test("pending keys are cleaned up after a computed is read in an action", () => {
+    const x = observable({})
+    const pendingKeys = () => Array.from(x[mobx.$mobx].pendingKeys_?.keys() ?? [])
+    const a = mobx.computed(() => x.a)
+
+    // nothing observes the computed, it only caches its value until the action ends
+    const values = []
+    mobx.runInAction(() => {
+        values.push(a.get())
+        expect(pendingKeys()).toEqual(["a"])
+        x.a = 1
+        values.push(a.get())
+        remove(x, "a")
+        values.push(a.get())
+    })
+    expect(values).toEqual([undefined, 1, undefined])
+    expect(pendingKeys()).toEqual([])
+
+    // a key that a reaction still observes stays
+    const events = []
+    const disposer = autorun(() => {
+        events.push(has(x, "a"))
+    })
+    mobx.runInAction(() => a.get())
+    expect(pendingKeys()).toEqual(["a"])
+    set(x, "a", 1)
+    expect(events).toEqual([false, true])
+    disposer()
+    expect(pendingKeys()).toEqual([])
+
+    // the same for a keepAlive computed that stops looking a key up
+    const key = observable.box("b")
+    const b = mobx.computed(() => x[key.get()], { keepAlive: true })
+    b.get()
+    expect(pendingKeys()).toEqual(["b"])
+    mobx.runInAction(() => {
+        key.set("c")
+        b.get()
+    })
+    expect(pendingKeys()).toEqual(["c"])
+})
+
 test("keys(set)", () => {
     const todos = observable.set([1])
     const snapshots = []

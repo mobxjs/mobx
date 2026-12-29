@@ -180,7 +180,7 @@ export const isObservableValue = createInstanceofPredicate("ObservableValue", Ob
 
 /**
  * The "does this key exist" value of an observable object or map.
- * It deletes itself from `map_` when it becomes unobserved.
+ * It deletes itself from `map_` when its last observer is gone.
  * One is made for every key that a derivation looks up, so this avoids
  * allocating an onBUOL Set and a closure for each of them.
  */
@@ -195,7 +195,17 @@ export class KeyPresenceValue<K> extends ObservableValue<boolean> {
     }
 
     public onBUO() {
-        this.map_.delete(this.key_)
+        this.suspend_()
         super.onBUO()
+    }
+
+    // Named as ComputedValue.suspend_ to keep the minified property names of the core as they were:
+    // copies of MobX that share their state have to agree on them
+    suspend_() {
+        // `getAtom` hands these out, so one can be observed again after it was removed.
+        // The key can belong to a newer one by then, which has to stay
+        if (this.map_.get(this.key_) === this) {
+            this.map_.delete(this.key_)
+        }
     }
 }
