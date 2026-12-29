@@ -19,7 +19,8 @@ import {
     toPrimitive,
     globalState,
     IUNCHANGED,
-    UPDATE
+    UPDATE,
+    referenceEnhancer
 } from "../internal"
 
 export interface IValueWillChange<T> {
@@ -176,3 +177,25 @@ export class ObservableValue<T>
 export const isObservableValue = createInstanceofPredicate("ObservableValue", ObservableValue) as (
     x: any
 ) => x is IObservableValue<any>
+
+/**
+ * The "does this key exist" value of an observable object or map.
+ * It deletes itself from `map_` when it becomes unobserved.
+ * One is made for every key that a derivation looks up, so this avoids
+ * allocating an onBUOL Set and a closure for each of them.
+ */
+export class KeyPresenceValue<K> extends ObservableValue<boolean> {
+    constructor(
+        value: boolean,
+        name: string,
+        private map_: Map<K, ObservableValue<boolean>>,
+        private key_: K
+    ) {
+        super(value, referenceEnhancer, name, false)
+    }
+
+    public onBUO() {
+        this.map_.delete(this.key_)
+        super.onBUO()
+    }
+}

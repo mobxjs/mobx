@@ -569,6 +569,21 @@ test("pending keys are cleaned up once they become unobserved", () => {
     expect(pendingKeys()).toEqual([])
 })
 
+test("#4845 - pending keys do not allocate a listener Set per key", () => {
+    const obj = observable({})
+    const map = observable.map()
+    const disposer = autorun(() => {
+        obj.missing
+        map.has("missing")
+    })
+    expect(obj[mobx.$mobx].pendingKeys_.get("missing").onBUOL).toBe(undefined)
+    expect(map.hasMap_.get("missing").onBUOL).toBe(undefined)
+
+    disposer()
+    expect(obj[mobx.$mobx].pendingKeys_.has("missing")).toBe(false)
+    expect(map.hasMap_.has("missing")).toBe(false)
+})
+
 test("keys(set)", () => {
     const todos = observable.set([1])
     const snapshots = []

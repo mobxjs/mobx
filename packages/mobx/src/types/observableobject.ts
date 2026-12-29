@@ -13,6 +13,7 @@ import {
     IInterceptable,
     IListenable,
     ObservableValue,
+    KeyPresenceValue,
     addHiddenProp,
     createInstanceofPredicate,
     endBatch,
@@ -24,7 +25,6 @@ import {
     isPlainObject,
     isSpyEnabled,
     notifyListeners,
-    referenceEnhancer,
     spyReportEnd,
     spyReportStart,
     startBatch,
@@ -259,14 +259,13 @@ export class ObservableObjectAdministration
         this.pendingKeys_ ||= new Map()
         let entry = this.pendingKeys_.get(key)
         if (!entry) {
-            entry = new ObservableValue(
+            entry = new KeyPresenceValue(
                 key in this.target_,
-                referenceEnhancer,
                 __DEV__ ? `${this.name_}.${stringifyKey(key)}?` : "ObservableObject.key?",
-                false
+                this.pendingKeys_,
+                key
             )
             this.pendingKeys_.set(key, entry)
-            entry.onBUOL = new Set([() => this.pendingKeys_?.delete(key)])
         }
         return entry.get()
     }
