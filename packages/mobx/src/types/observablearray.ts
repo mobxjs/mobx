@@ -23,6 +23,7 @@ import {
     globalState,
     initObservable,
     arrayFrom,
+    makeIterable,
     ownKeys
 } from "../internal"
 
@@ -490,16 +491,16 @@ addArrayExtension("keys", iteratorFunc)
 addArrayExtension("values", iteratorFunc)
 addArrayExtension(Symbol.iterator, iteratorFunc)
 // map
-addArrayExtension("every", mapLikeFunc)
+addArrayExtension("every", predicateFunc)
 addArrayExtension("filter", mapLikeFunc)
-addArrayExtension("find", mapLikeFunc)
-addArrayExtension("findIndex", mapLikeFunc)
-addArrayExtension("findLast", mapLikeFunc)
-addArrayExtension("findLastIndex", mapLikeFunc)
+addArrayExtension("find", findFunc)
+addArrayExtension("findIndex", predicateFunc)
+addArrayExtension("findLast", findFunc)
+addArrayExtension("findLastIndex", predicateFunc)
 addArrayExtension("flatMap", mapLikeFunc)
 addArrayExtension("forEach", mapLikeFunc)
 addArrayExtension("map", mapLikeFunc)
-addArrayExtension("some", mapLikeFunc)
+addArrayExtension("some", predicateFunc)
 addArrayExtension("toReversed", mapLikeFunc)
 // reduce
 addArrayExtension("reduce", reduceLikeFunc)
@@ -511,18 +512,35 @@ function addArrayExtension(funcName, funcFactory) {
     }
 }
 
-// Iterate the backing array, which stays live. With a dehancer, keep the native iterator
-// on the proxy, so each item is dehanced when it is reached, as before.
+// Iterate the backing array, which stays live. Each item is dehanced when it is reached.
 function iteratorFunc(funcName) {
-    const nativeIterator = Array.prototype[funcName]
     return function () {
         const adm: ObservableArrayAdministration = this[$mobx]
-        if (adm.dehancer !== undefined) {
-            return nativeIterator.apply(this, arguments)
-        }
         adm.atom_.reportObserved()
-        return adm.values_[funcName]()
+        const iterator = adm.values_[funcName]()
+        if (adm.dehancer === undefined || funcName === "keys") {
+            return iterator
+        }
+        return dehanceIterator(adm, iterator, funcName === "entries")
     }
+}
+
+// Not inlined above: a closure over `iterator` there makes iterating without a dehancer slower
+function dehanceIterator(adm: ObservableArrayAdministration, iterator, isEntries: boolean) {
+    return makeIterable({
+        next() {
+            const result = iterator.next()
+            if (!result.done) {
+                if (isEntries) {
+                    result.value[1] = adm.dehanceValue_(result.value[1])
+                } else {
+                    result.value = adm.dehanceValue_(result.value)
+                }
+            }
+            return result
+        },
+        [Symbol.toStringTag]: "Array Iterator"
+    } as Iterator<any>)
 }
 
 // Report and delegate to dehanced array
@@ -544,6 +562,35 @@ function mapLikeFunc(funcName) {
         return dehancedValues[funcName]((element, index) => {
             return callback.call(thisArg, element, index, this)
         })
+    }
+}
+
+// Like mapLikeFunc, but these stop at the first match, so dehance each item when it is reached
+function predicateFunc(funcName) {
+    return function (callback, thisArg) {
+        const adm: ObservableArrayAdministration = this[$mobx]
+        adm.atom_.reportObserved()
+        return adm.values_[funcName]((element, index) =>
+            callback.call(thisArg, adm.dehanceValue_(element), index, this)
+        )
+    }
+}
+
+// Like predicateFunc, but returns the dehanced item
+function findFunc(funcName) {
+    return function (callback, thisArg) {
+        const adm: ObservableArrayAdministration = this[$mobx]
+        adm.atom_.reportObserved()
+        let result
+        adm.values_[funcName]((element, index) => {
+            const value = adm.dehanceValue_(element)
+            const found = callback.call(thisArg, value, index, this)
+            if (found) {
+                result = value
+            }
+            return found
+        })
+        return result
     }
 }
 

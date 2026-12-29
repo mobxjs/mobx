@@ -719,6 +719,79 @@ describe("dehances", () => {
         mobx._getAdministration(array).dehancer = dehancer
     })
 
+    describe("lazily", () => {
+        let seen
+        const seenBy = read => {
+            seen = []
+            const result = read()
+            return [result, seen]
+        }
+
+        beforeEach(() => {
+            mobx._getAdministration(array).dehancer = thing => {
+                seen.push(thing.value)
+                return thing.value
+            }
+        })
+
+        test("methods that stop early only dehance the items they reach", () => {
+            const is2 = value => value === 2
+            const isNot2 = value => value !== 2
+            expect(seenBy(() => array.find(is2))).toEqual([2, [1, 2]])
+            expect(seenBy(() => array.findIndex(is2))).toEqual([1, [1, 2]])
+            expect(seenBy(() => array.some(is2))).toEqual([true, [1, 2]])
+            expect(seenBy(() => array.every(isNot2))).toEqual([false, [1, 2]])
+            expect(seenBy(() => array.find(() => false))).toEqual([undefined, [1, 2, 3]])
+            if (Array.prototype.findLast) {
+                expect(seenBy(() => array.findLast(is2))).toEqual([2, [3, 2]])
+                expect(seenBy(() => array.findLastIndex(is2))).toEqual([1, [3, 2]])
+            }
+        })
+
+        test("iterators dehance each item once, when it is reached", () => {
+            const firstOf = iterable => {
+                for (const value of iterable) {
+                    return value
+                }
+            }
+            expect(seenBy(() => firstOf(array))).toEqual([1, [1]])
+            expect(seenBy(() => firstOf(array.values()))).toEqual([1, [1]])
+            expect(seenBy(() => firstOf(array.entries()))).toEqual([[0, 1], [1]])
+            expect(seenBy(() => [...array.keys()])).toEqual([[0, 1, 2], []])
+            expect(seenBy(() => [...array])).toEqual([
+                [1, 2, 3],
+                [1, 2, 3]
+            ])
+        })
+    })
+
+    test("callbacks get the array and thisArg", () => {
+        const thisArg = {}
+        const names = ["find", "findIndex", "findLast", "findLastIndex", "some", "every"]
+        names
+            .filter(name => Array.prototype[name])
+            .forEach(name => {
+                const calls = []
+                array[name](function (value, index, arr) {
+                    calls.push([this === thisArg, value, index, arr === array])
+                    return name === "every"
+                }, thisArg)
+                const expected = [1, 2, 3].map((value, index) => [true, value, index, true])
+                expect(calls).toEqual(name.startsWith("findLast") ? expected.reverse() : expected)
+            })
+    })
+
+    test("iterators and early exits are tracked", () => {
+        const results = []
+        const disposers = [
+            autorun(() => results.push([...array])),
+            autorun(() => results.push(array.find(value => value > 3)))
+        ]
+        array.push({ value: 4 })
+        expect(results).toEqual([[1, 2, 3], undefined, [1, 2, 3, 4], 4])
+        disposers.forEach(dispose => dispose())
+    })
+
     test("slice", () => {
         expect(array.slice()).toEqual(dehanced.slice())
     })
