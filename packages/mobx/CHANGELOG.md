@@ -1,5 +1,11 @@
 # mobx
 
+## 7.1.11
+
+### Patch Changes
+
+-   [`d7e196de606fb997b6dc89b85cdec11469a625af`](https://github.com/mobxjs/mobx/commit/d7e196de606fb997b6dc89b85cdec11469a625af) [#4847](https://github.com/mobxjs/mobx/pull/4847) Thanks [@wtfmangs](https://github.com/wtfmangs)! - Observable objects release the keys that a derivation looked up once nothing observes them anymore, as in #4723, without the Set and closure per key that got that fix reverted (#4845). Observable maps no longer allocate those either, which halves the memory of their looked up keys. Keys that only a computed read in an action looked up are released as well.
+
 ## 7.1.10
 
 ### Patch Changes
