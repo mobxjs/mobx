@@ -11,6 +11,8 @@ const DEFAULT_INCLUDE = /\.[cm]?[jt]sx?$/
 // Babel accepts `false`, the typings do not.
 const NO_INPUT_SOURCE_MAP = false as unknown as TransformOptions["inputSourceMap"]
 
+type DecoratorsPlugin = "decorators" | "decorators-legacy"
+
 const standaloneBabelPlugin = createBabelPlugin(true)
 
 function mobxReactPlugin(options: mobxReactPlugin.Options = {}): mobxReactPlugin.VitePlugin {
@@ -72,22 +74,35 @@ function mobxReactPlugin(options: mobxReactPlugin.Options = {}): mobxReactPlugin
                     return null
                 }
             }
-            const result = await transformAsync(code, {
-                ...babelOptions,
-                filename,
-                sourceFileName: filename,
-                babelrc: false,
-                configFile: false,
-                browserslistConfigFile: false,
-                inputSourceMap: NO_INPUT_SOURCE_MAP,
-                sourceType: "module",
-                parserOpts: {
-                    ...babelOptions?.parserOpts,
-                    plugins: resolveParserPlugins(filename, babelOptions?.parserOpts?.plugins)
-                },
-                plugins,
-                code: false,
-                ast: true
+            const transform = (decorators: DecoratorsPlugin) =>
+                transformAsync(code, {
+                    ...babelOptions,
+                    filename,
+                    sourceFileName: filename,
+                    babelrc: false,
+                    configFile: false,
+                    browserslistConfigFile: false,
+                    inputSourceMap: NO_INPUT_SOURCE_MAP,
+                    sourceType: "module",
+                    parserOpts: {
+                        ...babelOptions?.parserOpts,
+                        plugins: resolveParserPlugins(
+                            filename,
+                            decorators,
+                            babelOptions?.parserOpts?.plugins
+                        )
+                    },
+                    plugins,
+                    code: false,
+                    ast: true
+                })
+            const result = await transform("decorators").catch(error => {
+                // Parameter decorators only parse as legacy decorators. That is not the default,
+                // because it rejects valid syntax such as `@action ["name"]() {}`.
+                if (error.reasonCode === "UnsupportedParameterDecorator") {
+                    return transform("decorators-legacy")
+                }
+                throw error
             })
             if (!result?.ast || (!extraTransforms && !hasChanges(result.metadata))) {
                 return null
@@ -104,6 +119,7 @@ function mobxReactPlugin(options: mobxReactPlugin.Options = {}): mobxReactPlugin
 
 function resolveParserPlugins(
     filename: string,
+    decorators: DecoratorsPlugin,
     babelOptionPlugins: ParserOptions["plugins"] | undefined
 ): NonNullable<ParserOptions["plugins"]> {
     const plugins: NonNullable<ParserOptions["plugins"]> = []
@@ -113,7 +129,7 @@ function resolveParserPlugins(
     if (/\.[cm]?tsx?$/.test(filename)) {
         plugins.push("typescript")
     }
-    plugins.push("decorators", "decoratorAutoAccessors")
+    plugins.push(decorators, "decoratorAutoAccessors")
     if (babelOptionPlugins) {
         plugins.push(...babelOptionPlugins)
     }

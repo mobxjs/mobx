@@ -120,7 +120,7 @@ export default defineConfig({
 })
 ```
 
-The Vite plugin runs its own Babel pass with only this plugin, so it has to enable parser syntax itself. It enables `jsx`, `typescript` (for `.ts`/`.tsx`), `decorators` and `decoratorAutoAccessors`. Other syntax can be enabled with `babel: { parserOpts: { plugins: [...] } }`.
+The Vite plugin runs its own Babel pass with only this plugin, so it has to enable parser syntax itself. It enables `jsx`, `typescript` (for `.ts`/`.tsx`), `decorators` and `decoratorAutoAccessors`. Files with parameter decorators are parsed with `decorators-legacy` instead of `decorators`. Other syntax can be enabled with `babel: { parserOpts: { plugins: [...] } }`.
 
 ### React Native and Expo
 

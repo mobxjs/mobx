@@ -69,6 +69,25 @@ export const App = () => <div />`
         )
     })
 
+    test("parameter decorators parse", async () => {
+        const source = `
+@injectable()
+export class UserStore {
+    constructor(@inject("Api") private api: Api) { makeAutoObservable(this) }
+    async load() { this.user = await this.api.getUser() }
+}`
+        const result = await createPlugin().transform(source, "/project/src/UserStore.ts")
+        expect(result!.code).toContain('constructor(@inject("Api")')
+        expect(result!.code).toContain("*load()")
+        expect(result!.code).toContain("yield this.api.getUser()")
+    })
+
+    test("decorators on computed members parse", async () => {
+        const source = `class Store { @action async ["load"]() { await a() } @action ["reset"]() {} }`
+        const result = await createPlugin().transform(source, "/project/src/Store.ts")
+        expect(result!.code).toContain('*["load"]()')
+    })
+
     test("include / exclude are resolved against the Vite root", async () => {
         const plugin = createPlugin({
             include: ["src/protected/**"],
