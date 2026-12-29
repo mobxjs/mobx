@@ -26,6 +26,7 @@
         "coverage": "jest --coverage",
         "lint": "eslint .",
         "prettier": "prettier --write **/*.{js,ts,md}",
+        "version-packages": "changeset version && npm install --package-lock-only --ignore-scripts",
         "release": "npm run prepublishOnly --workspaces --if-present && changeset publish",
         "mobx": "npm -w mobx run",
         "mobx-react-lite": "npm -w mobx-react-lite run",
