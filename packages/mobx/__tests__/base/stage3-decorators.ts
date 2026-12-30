@@ -880,6 +880,63 @@ test("#4248 toJS handles cycles through @observable accessor fields", () => {
     expect(isObservableObject(res.children[0])).toBe(false)
 })
 
+test("set() updates @observable accessor fields", () => {
+    class Store {
+        @observable accessor count = 1
+        @observable accessor name = "a"
+        @computed get double() {
+            return this.count * 2
+        }
+    }
+
+    const store = new Store()
+    const seen: any[] = []
+    const events: any[] = []
+    const dispose = autorun(() => seen.push([store.count, store.double]))
+    observe(store, change => events.push([change.type, change.name]))
+
+    mobx.set(store, "count", 2)
+    mobx.set(store, { count: 3, name: "b" }) // `name` was never read
+    store.count = 4
+    dispose()
+
+    expect(seen).toEqual([
+        [1, 2],
+        [2, 4],
+        [3, 6],
+        [4, 8]
+    ])
+    expect(store.name).toBe("b")
+    expect(events).toEqual([
+        ["update", "count"],
+        ["update", "count"],
+        ["update", "name"],
+        ["update", "count"]
+    ])
+    expect(Object.keys(store)).toEqual([])
+})
+
+test("set() uses the setter of a decorated @computed", () => {
+    class Box {
+        @observable accessor width = 1
+        @computed get double() {
+            return this.width * 2
+        }
+        set double(value: number) {
+            this.width = value / 2
+        }
+    }
+
+    const box = new Box()
+    const seen: number[] = []
+    const dispose = autorun(() => seen.push(box.double))
+    mobx.set(box, "double", 10)
+    box.width = 6
+    dispose()
+
+    expect(seen).toEqual([2, 10, 12])
+})
+
 // Re-enable when late initialization is supported in TS
 test.skip("verify object assign (2022.3) (legacy/field decorator)", () => {
     class Todo {

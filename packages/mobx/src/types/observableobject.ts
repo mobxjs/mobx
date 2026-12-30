@@ -239,6 +239,14 @@ export class ObservableObjectAdministration
                 this.target_[key] = value
                 return true
             }
+        } else if (
+            this.values_.has(key) ||
+            this.lazyObservableKeys_?.has(key) ||
+            this.lazyComputedKeys_?.has(key)
+        ) {
+            // Decorated member, its accessor is on the prototype
+            this.target_[key] = value
+            return true
         } else {
             // New prop
             return this.extend_(
