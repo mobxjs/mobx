@@ -25,7 +25,12 @@ if (__DEV__) {
     })
 }
 
-import { spy, getDebugName, $mobx } from "./internal"
+import { spy, getDebugName, $mobx, getAtom as lookup, exposeAtom, IDepTreeNode } from "./internal"
+
+// Internal lookups like getDebugName don't hand out the atom.
+export function getAtom(thing: any, property?: PropertyKey): IDepTreeNode {
+    return exposeAtom(lookup(thing, property))
+}
 
 export {
     IObservable,
@@ -131,7 +136,6 @@ export {
     resetGlobalState as _resetGlobalState,
     getGlobalState as _getGlobalState,
     getDebugName,
-    getAtom,
     getAdministration as _getAdministration,
     allowStateChanges as _allowStateChanges,
     runInAction as _allowStateChangesInsideComputed, // This has become the default behavior in Mobx 6

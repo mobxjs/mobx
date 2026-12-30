@@ -10,8 +10,7 @@ import {
     checkIfStateModificationsAreAllowed,
     compareDefault,
     createInstanceofPredicate,
-    exposeProperty,
-    getMapEntry,
+    exposeAtom,
     getNextId,
     hasInterceptors,
     hasListeners,
@@ -106,7 +105,7 @@ export class ObservableValue<T>
             if (__DEV__ && notifySpy) {
                 spyReportStart({
                     type: UPDATE,
-                    object: exposeProperty(this),
+                    object: exposeAtom(this),
                     observableKind: "value",
                     debugObjectName: this.name_,
                     newValue,
@@ -185,26 +184,25 @@ export const isObservableValue = createInstanceofPredicate("ObservableValue", Ob
     x: any
 ) => x is IObservableValue<any>
 
-// Most properties and map entries never leave MobX. Keep the first
-// observer in place of the Set until someone asks for observers_.
+// Use the compact slot only for internal properties, not standalone boxes.
 export class ObservableProperty<T> extends ObservableValue<T> {
+    declare [$observerData]?: ObserverData
+
     constructor(value: T, enhancer: IEnhancer<T>, name: string) {
         super(value, enhancer, name, false)
     }
 }
 
-interface PropertyObserverStore {
-    [$observerData]: ObserverData
-}
-
-// Once a Set exists keep it until batch cleanup. A caller may be holding
-// a reference to it, or be in the middle of iterating it.
 Object.defineProperties(ObservableProperty.prototype, {
+    // compareShallow and compareStructural check the constructor as well as the fields.
+    constructor: { value: ObservableValue },
+    // Another copy of MobX may read this field directly. Once a Set exists,
+    // keep it until batch cleanup, even if it shrinks back to one observer.
     observers_: {
-        get(this: PropertyObserverStore) {
+        get(this: ObservableProperty<unknown>) {
             const current = this[$observerData]
             if (current !== EMPTY_OBSERVERS && !isSingleObserver(current)) {
-                return current
+                return current ?? null
             }
             const observers = new Set<IDerivation>()
             if (current !== EMPTY_OBSERVERS) {
@@ -213,7 +211,7 @@ Object.defineProperties(ObservableProperty.prototype, {
             this[$observerData] = observers
             return observers
         },
-        set(this: PropertyObserverStore, observers: Set<IDerivation> | null) {
+        set(this: ObservableProperty<unknown>, observers: Set<IDerivation> | null) {
             this[$observerData] = observers
         }
     }
@@ -245,7 +243,7 @@ export class KeyPresenceValue<K> extends ObservableProperty<boolean> {
     suspend_() {
         // `getAtom` hands these out, so one can be observed again after it was removed.
         // The key can belong to a newer one by then, which has to stay
-        if (getMapEntry(this.map_, this.key_) === this) {
+        if (this.map_.get(this.key_) === this) {
             this.map_.delete(this.key_)
         }
     }

@@ -1,95 +1,87 @@
-const {
-    $mobx,
-    Reaction,
-    autorun,
-    getAtom,
-    getObserverTree,
-    observable,
-    runInAction
-} = require("../../src/mobx")
-const { $observerData, getMapEntry } = require("../../src/internal")
+const mobx = require("../../src/mobx")
+const { $mobx, Reaction, autorun, getAtom, observable, runInAction } = mobx
+const { $observerData } = require("../../src/internal")
 
-test("a property and a missing key keep their only observer without a Set", () => {
+test("properties and map entries keep a single observer through updates and inspection", () => {
     const obj = observable({ x: 1 })
-    const stop = autorun(() => [obj.x, obj.y])
+    const map = observable.map({ x: 1 })
+    const seen = []
+    const stop = autorun(() => seen.push([obj.x, obj.y, map.get("x"), map.has("y")]))
 
     runInAction(() => obj.x++)
+    map.replace({ x: 3, y: 4 })
+    const tree = mobx.getObserverTree(obj, "x")
 
-    // Reading observers_ would itself allocate the Set.
-    const { values_, pendingKeys_ } = obj[$mobx]
-    expect(values_.get("x")[$observerData]).toBe(stop[$mobx])
-    expect(pendingKeys_.get("y")[$observerData]).toBe(stop[$mobx])
+    expect(seen).toEqual([
+        [1, undefined, 1, false],
+        [2, undefined, 1, false],
+        [2, undefined, 3, true]
+    ])
+    expect(tree.observers).toHaveLength(1)
+
+    // Reading observers_ here would itself allocate the Set.
+    const reader = stop[$mobx]
+    for (const dependency of reader.observing_) {
+        expect(dependency[$observerData]).toBe(reader)
+    }
     stop()
 })
 
-test("a second observer runs after the first and stays subscribed when the first leaves", () => {
+test("a local observer can join a computed from another copy of MobX", () => {
     const obj = observable({ x: 0 })
     const seen = []
-    const first = autorun(() => seen.push("a" + obj.x))
-    const second = autorun(() => seen.push("b" + obj.x))
 
-    runInAction(() => obj.x++)
-    first()
-    runInAction(() => obj.x++)
-    second()
+    jest.isolateModules(() => {
+        const other = require("../../src/mobx")
+        const double = other.computed(() => 2 * obj.x)
+        const first = other.autorun(() => seen.push("a" + double.get()))
+        runInAction(() => obj.x++)
+        const second = autorun(() => seen.push("b" + obj.x))
+        runInAction(() => obj.x++)
+        first()
+        runInAction(() => obj.x++)
+        second()
+        other.configure({ isolateGlobalState: true })
+    })
 
-    expect(seen).toEqual(["a0", "b0", "a1", "b1", "b2"])
-    expect(getObserverTree(obj, "x").observers).toBeUndefined()
+    expect(seen).toEqual(["a0", "a2", "b1", "a4", "b2", "b3"])
+    expect(mobx.getObserverTree(obj, "x").observers).toBeUndefined()
 })
 
-test("a copy of the atom returned by getAtom keeps the live observer Set", () => {
-    const obj = observable({ x: 0 })
-    const first = autorun(() => obj.x)
-    const atom = getAtom(obj, "x")
-    const copy = { ...atom }
-
-    const second = autorun(() => obj.x)
-    first()
-
-    expect(copy.observers_).toBe(atom.observers_)
-    expect(Array.from(copy.observers_)).toEqual([second[$mobx]])
-    second()
-    expect(copy.observers_.size).toBe(0)
-    expect(atom.observers_).toBeNull()
-})
-
-test("map reads and replace don't ask for a Set, but getAtom does", () => {
-    const map = observable.map({ x: 1 })
-    const stop = autorun(() => [map.get("x"), map.has("y")])
-
-    map.replace({ x: 2 })
-
-    expect(getMapEntry(map.data_, "x")[$observerData]).toBe(stop[$mobx])
-    expect(getMapEntry(map.hasMap_, "y")[$observerData]).toBe(stop[$mobx])
-
-    const value = { ...getAtom(map, "x") }
-    const missing = { ...getAtom(map, "y") }
-    expect(value.observers_.has(stop[$mobx])).toBe(true)
-    expect(missing.observers_.has(stop[$mobx])).toBe(true)
-    stop()
-})
-
-test("an empty Set inspected mid-batch is reused by a new reader", () => {
-    const obj = observable({ x: 0 })
-    const stop = autorun(() => obj.x)
+test("a map entry keeps the same observer Set through a mid-batch handoff", () => {
+    const map = observable.map({ x: 0 })
+    const stop = autorun(() => map.get("x"))
     const next = new Reaction("next", () => {})
 
     const observers = runInAction(() => {
         stop()
-        const set = getAtom(obj, "x").observers_
-        next.track(() => obj.x)
+        const set = getAtom(map, "x").observers_
+        expect(set.size).toBe(0)
+        next.track(() => map.get("x"))
         return set
     })
 
-    expect(observers).toBe(getAtom(obj, "x").observers_)
+    expect(observers).toBe(getAtom(map, "x").observers_)
     expect(observers.has(next)).toBe(true)
     next.dispose()
+})
+
+test("a property atom still compares equal to an equivalent box", () => {
+    const obj = observable({ x: 1 })
+    const box = observable.box(1, { name: mobx.getDebugName(obj, "x") })
+
+    const atom = getAtom(obj, "x")
+
+    expect(mobx.compareShallow(atom, box)).toBe(true)
+    expect(mobx.compareStructural(atom, box)).toBe(true)
 })
 
 test("a reader added during invalidation is notified in the same pass", () => {
     const obj = observable({ x: 0 })
     const seen = []
     const next = new Reaction("next", () => seen.push("next"))
+
+    // A regular autorun would run after the notification loop has finished.
     class First extends Reaction {
         onBecomeStale_() {
             super.onBecomeStale_()

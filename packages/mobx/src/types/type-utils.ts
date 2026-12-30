@@ -3,7 +3,6 @@ import {
     $mobx,
     $observerData,
     IDepTreeNode,
-    ObservableWithStore,
     isAtom,
     isComputedValue,
     isObservableArrayAdministration,
@@ -22,20 +21,19 @@ import {
     endBatch
 } from "../internal"
 
-// Give callers the usual own, writable field before they can copy or freeze the atom.
-export function exposeProperty<T extends ObservableWithStore>(value: T): T {
-    if (value[$observerData] !== undefined && Object.isExtensible(value)) {
-        Object.defineProperties(value, {
+// Restore the normal field before a caller can copy or freeze the atom.
+export function exposeAtom<T extends IDepTreeNode>(atom: T): T {
+    if (!isAtom(atom) || !($observerData in atom) || atom[$observerData] === undefined) {
+        return atom
+    }
+    if (Object.isExtensible(atom)) {
+        const set = atom.observers_
+        Object.defineProperties(atom, {
             [$observerData]: { value: undefined, enumerable: false },
-            observers_: {
-                value: value.observers_,
-                writable: true,
-                enumerable: true,
-                configurable: true
-            }
+            observers_: { value: set, enumerable: true, writable: true, configurable: true }
         })
     }
-    return value
+    return atom
 }
 
 export function getAtom(thing: any, property?: PropertyKey): IDepTreeNode {
@@ -53,7 +51,7 @@ export function getAtom(thing: any, property?: PropertyKey): IDepTreeNode {
             if (!observable) {
                 die(27, property, getDebugName(thing))
             }
-            return exposeProperty(observable)
+            return observable
         }
         if (isObservableArrayAdministration(adm)) {
             if (property !== undefined) {
@@ -97,7 +95,7 @@ export function getAdministration(thing: any, property?: string) {
         die(29)
     }
     if (property !== undefined) {
-        return getAdministration(getAtom(thing, property))
+        return getAdministration(exposeAtom(getAtom(thing, property)))
     }
     if (isAtom(thing) || isComputedValue(thing) || isReaction(thing)) {
         return thing

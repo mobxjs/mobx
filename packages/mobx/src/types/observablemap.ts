@@ -12,7 +12,6 @@ import {
     createInstanceofPredicate,
     makeIterable,
     deepEnhancer,
-    exposeProperty,
     getNextId,
     getPlainObjectKeys,
     hasInterceptors,
@@ -87,20 +86,6 @@ export type IObservableMapInitialValues<K = any, V = any> =
     | IKeyValueMap<V>
     | Map<K, V>
 
-// getAtom in another copy of MobX reads data_ and hasMap_ directly.
-// Give it the same live Set as our own getAtom, even for just one observer.
-class ObservableValueMap<K, V> extends Map<K, ObservableValue<V>> {
-    get(key: K) {
-        const entry = super.get(key)
-        return entry && exposeProperty(entry)
-    }
-}
-
-// Ordinary reads and writes don't hand out the entry itself.
-export function getMapEntry<K, V>(map: Map<K, V>, key: K): V | undefined {
-    return Map.prototype.get.call(map, key)
-}
-
 // just extend Map? See also https://gist.github.com/nestharus/13b4d74f2ef4a2f4357dbd3fc23c1e54
 // But: https://github.com/mobxjs/mobx/issues/1556
 export class ObservableMap<K = any, V = any>
@@ -121,8 +106,8 @@ export class ObservableMap<K = any, V = any>
     ) {
         initObservable(() => {
             this.keysAtom_ = createAtom(__DEV__ ? `${this.name_}.keys()` : "ObservableMap.keys()")
-            this.data_ = new ObservableValueMap()
-            this.hasMap_ = new ObservableValueMap()
+            this.data_ = new Map()
+            this.hasMap_ = new Map()
             if (initialData) {
                 this.merge(initialData)
             }
@@ -138,7 +123,7 @@ export class ObservableMap<K = any, V = any>
             return this.has_(key)
         }
 
-        let entry = getMapEntry(this.hasMap_, key)
+        let entry = this.hasMap_.get(key)
         if (!entry) {
             entry = new KeyPresenceValue(
                 this.has_(key),
@@ -196,7 +181,7 @@ export class ObservableMap<K = any, V = any>
                           debugObjectName: this.name_,
                           type: DELETE,
                           object: this,
-                          oldValue: getMapEntry(this.data_, key)!.value_,
+                          oldValue: (<any>this.data_.get(key)).value_,
                           name: key
                       }
                     : null
@@ -206,8 +191,8 @@ export class ObservableMap<K = any, V = any>
             } // TODO fix type
             transaction(() => {
                 this.keysAtom_.reportChanged()
-                getMapEntry(this.hasMap_, key)?.set(false)
-                const observable = getMapEntry(this.data_, key)!
+                this.hasMap_.get(key)?.set(false)
+                const observable = this.data_.get(key)!
                 observable.setNewValue_(undefined as any)
                 this.data_.delete(key)
             })
@@ -223,7 +208,7 @@ export class ObservableMap<K = any, V = any>
     }
 
     private updateValue_(key: K, newValue: V | undefined) {
-        const observable = getMapEntry(this.data_, key)!
+        const observable = this.data_.get(key)!
         newValue = (observable as any).prepareNewValue_(newValue) as V
         if (newValue !== globalState.UNCHANGED) {
             const notifySpy = __DEV__ && isSpyEnabled()
@@ -263,7 +248,7 @@ export class ObservableMap<K = any, V = any>
             )
             this.data_.set(key, observable)
             newValue = (observable as any).value_ // value might have been changed
-            getMapEntry(this.hasMap_, key)?.set(true)
+            this.hasMap_.get(key)?.set(true)
             this.keysAtom_.reportChanged()
         })
         const notifySpy = __DEV__ && isSpyEnabled()
@@ -292,7 +277,7 @@ export class ObservableMap<K = any, V = any>
 
     get(key: K): V | undefined {
         if (this.has(key)) {
-            return this.dehanceValue_(getMapEntry(this.data_, key)!.get())
+            return this.dehanceValue_(this.data_.get(key)!.get())
         }
         return this.dehanceValue_(undefined)
     }
@@ -405,7 +390,7 @@ export class ObservableMap<K = any, V = any>
         transaction(() => {
             // Convert to map so we can do quick key lookups
             const replacementMap = convertToMap(values)
-            const orderedData = new ObservableValueMap<K, V>()
+            const orderedData = new Map()
             // Used for optimization
             let keysReportChangedCalled = false
             // Delete keys that don't exist in replacement map
@@ -422,7 +407,7 @@ export class ObservableMap<K = any, V = any>
                         keysReportChangedCalled = true
                     } else {
                         // Delete prevented by interceptor
-                        const value = getMapEntry(this.data_, key)!
+                        const value = this.data_.get(key)
                         orderedData.set(key, value)
                     }
                 }
@@ -438,7 +423,7 @@ export class ObservableMap<K = any, V = any>
                     // The update could have been prevented by interceptor
                     // and also we want to preserve existing values
                     // so use value from _data map (instead of replacement map)
-                    const value = getMapEntry(this.data_, key)!
+                    const value = this.data_.get(key)
                     orderedData.set(key, value)
                     // Was a new key added?
                     if (!keyExisted) {

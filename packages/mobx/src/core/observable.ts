@@ -5,7 +5,8 @@ import {
     IDerivation,
     IDerivationState_,
     globalState,
-    Reaction,
+    isComputedValue,
+    isReaction,
     runReactions,
     checkIfStateReadsAreAllowed
 } from "../internal"
@@ -37,22 +38,25 @@ export interface IObservable extends IDepTreeNode {
     onBOL: Set<Lambda> | undefined
 }
 
-// Only properties created by this copy use the slot. Other MobX copies
-// sharing the graph always see a Set or null through observers_.
-export const $observerData = Symbol("Atom.observerData")
+// Copies sharing the graph can also inspect each other's map entries.
+// Older copies still get a Set or null through observers_.
+export const $observerData = Symbol.for("mobx.Atom.observerData")
 
 // Between removing the last observer and ending the batch, observers_
 // is an empty Set, not null. Don't allocate it unless someone asks.
 export const EMPTY_OBSERVERS = 0
 export type ObserverData = IDerivation | Set<IDerivation> | typeof EMPTY_OBSERVERS | null
 
-export interface ObservableWithStore extends IObservable {
+interface ObservableWithStore extends IObservable {
     [$observerData]?: ObserverData
 }
 
-export function isSingleObserver(value: ObserverData): value is IDerivation {
-    // Only local derivations go in the slot, but a Set can come from another realm.
-    return value instanceof Reaction || value instanceof ComputedValue
+export function isSingleObserver(value: unknown): value is IDerivation {
+    // Fast path for local Sets. A Set from another realm won't pass instanceof.
+    if (value instanceof Set) {
+        return false
+    }
+    return isReaction(value) || isComputedValue(value)
 }
 
 // Read without promoting a single observer to a Set.
@@ -66,8 +70,13 @@ export function hasObservers(observable: ObservableWithStore): boolean {
     return !!observers && (isSingleObserver(observers) || observers.size > 0)
 }
 
-export function getObservers(observable: IObservable): Set<IDerivation> {
-    return observable.observers_ ?? new Set()
+// A debugger walking the observer tree shouldn't leave a Set behind.
+export function getObservers(observable: ObservableWithStore): Iterable<IDerivation> {
+    const observers = peekObservers(observable)
+    if (!observers) {
+        return []
+    }
+    return isSingleObserver(observers) ? [observers] : observers
 }
 
 // function invariantObservers(observable: IObservable) {
