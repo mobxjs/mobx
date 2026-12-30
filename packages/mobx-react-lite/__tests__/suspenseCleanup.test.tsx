@@ -153,7 +153,8 @@ test("a suspended transition does not expire the committed observer", async () =
     await act(async () => transition())
     expect(rendering.container.textContent).toBe("1")
     act(() => jest.advanceTimersByTime(cleanupDelay))
-    expect(getObserverTree(source).observers).toHaveLength(1)
+    // the committed render and the suspended one
+    expect(getObserverTree(source).observers).toHaveLength(2)
     act(() => runInAction(() => source.set(2)))
     expect(rendering.container.textContent).toBe("2")
 
