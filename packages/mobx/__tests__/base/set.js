@@ -5,6 +5,28 @@ const set = mobx.observable.set
 const autorun = mobx.autorun
 const iterall = require("iterall")
 
+test("interceptReads on a set transforms iteration without changing membership", () => {
+    const s = set([1, 2])
+    const dispose = mobx._interceptReads(s, value => value * 10)
+
+    expect(Array.from(s)).toEqual([10, 20])
+    expect(Array.from(s.entries())).toEqual([
+        [10, 10],
+        [20, 20]
+    ])
+    expect(s.has(1)).toBe(true)
+    expect(s.delete(1)).toBe(true)
+    expect(Array.from(s)).toEqual([20])
+
+    const onChange = jest.fn()
+    const stop = mobx.observe(s, onChange)
+    s.replace([2, 3])
+    expect(onChange).toHaveBeenCalledTimes(1)
+    stop()
+    dispose()
+    expect(Array.from(s)).toEqual([2, 3])
+})
+
 test("set crud", function () {
     const events = []
     const s = set([1])

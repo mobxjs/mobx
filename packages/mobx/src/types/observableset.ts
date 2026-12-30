@@ -204,7 +204,8 @@ export class ObservableSet<T = any> implements Set<T>, IInterceptable<ISetWillCh
     }
 
     private has_(value: T): boolean {
-        return this.data_.has(this.dehanceValue_(value))
+        // Read interceptors transform iterated values, not the keys stored in the set.
+        return this.data_.has(value)
     }
 
     has(value: T) {
@@ -299,7 +300,7 @@ export class ObservableSet<T = any> implements Set<T>, IInterceptable<ISetWillCh
                 }
                 // Delete values that are not part of the replacement.
                 for (const value of this.data_.values()) {
-                    if (!replacementValues.has(this.dehanceValue_(value))) {
+                    if (!replacementValues.has(value)) {
                         this.delete(value)
                     }
                 }

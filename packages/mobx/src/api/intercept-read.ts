@@ -6,6 +6,7 @@ import {
     getAdministration,
     isObservableArray,
     isObservableMap,
+    isObservableSet,
     isObservableObject,
     isObservableValue,
     ObservableSet,
@@ -36,7 +37,12 @@ export function interceptReads(
 ): Lambda
 export function interceptReads(thing, propOrHandler?, handler?): Lambda {
     let target
-    if (isObservableMap(thing) || isObservableArray(thing) || isObservableValue(thing)) {
+    if (
+        isObservableMap(thing) ||
+        isObservableSet(thing) ||
+        isObservableArray(thing) ||
+        isObservableValue(thing)
+    ) {
         target = getAdministration(thing)
     } else if (isObservableObject(thing)) {
         if (__DEV__ && !isStringish(propOrHandler)) {
@@ -46,7 +52,7 @@ export function interceptReads(thing, propOrHandler?, handler?): Lambda {
         }
         target = getAdministration(thing, propOrHandler)
     } else if (__DEV__) {
-        return die(`Expected observable map, object or array as first array`)
+        return die(`Expected observable map, set, object or array as first argument`)
     }
     if (__DEV__ && target.dehancer !== undefined) {
         return die(`An intercept reader was already established`)
