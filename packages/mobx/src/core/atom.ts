@@ -30,8 +30,7 @@ const enum AtomFlags {
 export class Atom implements IAtom {
     private flags_ = 0b000
 
-    // Allocated lazily on first observer to save memory.
-    observers_: Set<IDerivation> | null = null
+    declare observers_: Set<IDerivation> | null
 
     lastAccessedBy_ = 0
     lowestObserverState_ = IDerivationState_.NOT_TRACKING_
@@ -39,7 +38,10 @@ export class Atom implements IAtom {
      * Create a new atom. For debugging purposes it is recommended to give it a name.
      * The onBecomeObserved and onBecomeUnobserved callbacks can be used for resource management.
      */
-    constructor(public name_ = __DEV__ ? "Atom@" + getNextId() : "Atom") {}
+    constructor(public name_ = __DEV__ ? "Atom@" + getNextId() : "Atom") {
+        // An instance field would shadow the observers_ setter on object properties.
+        this.observers_ = null
+    }
 
     // for effective unobserving. BaseAtom has true, for extra optimization, so its onBecomeUnobserved never gets called, because it's not needed
     get isBeingObserved(): boolean {

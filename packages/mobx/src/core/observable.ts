@@ -5,6 +5,7 @@ import {
     IDerivation,
     IDerivationState_,
     globalState,
+    Reaction,
     runReactions,
     checkIfStateReadsAreAllowed
 } from "../internal"
@@ -36,8 +37,33 @@ export interface IObservable extends IDepTreeNode {
     onBOL: Set<Lambda> | undefined
 }
 
-export function hasObservers(observable: IObservable): boolean {
-    return !!observable.observers_ && observable.observers_.size > 0
+// Only properties created by this copy use the slot. Other MobX copies
+// sharing the graph always see a Set or null through observers_.
+export const $observerData = Symbol("Atom.observerData")
+
+// Between removing the last observer and ending the batch, observers_
+// is an empty Set, not null. Don't allocate it unless someone asks.
+export const EMPTY_OBSERVERS = 0
+export type ObserverData = IDerivation | Set<IDerivation> | typeof EMPTY_OBSERVERS | null
+
+export interface ObservableWithStore extends IObservable {
+    [$observerData]?: ObserverData
+}
+
+export function isSingleObserver(value: ObserverData): value is IDerivation {
+    // Only local derivations go in the slot, but a Set can come from another realm.
+    return value instanceof Reaction || value instanceof ComputedValue
+}
+
+// Read without promoting a single observer to a Set.
+function peekObservers(observable: ObservableWithStore): ObserverData {
+    const store = observable[$observerData]
+    return store === undefined ? observable.observers_ : store
+}
+
+export function hasObservers(observable: ObservableWithStore): boolean {
+    const observers = peekObservers(observable)
+    return !!observers && (isSingleObserver(observers) || observers.size > 0)
 }
 
 export function getObservers(observable: IObservable): Set<IDerivation> {
@@ -61,12 +87,17 @@ export function getObservers(observable: IObservable): Set<IDerivation> {
 //         "INTERNAL ERROR there is no junk in map"
 //     )
 // }
-export function addObserver(observable: IObservable, node: IDerivation) {
+export function addObserver(observable: ObservableWithStore, node: IDerivation) {
     // invariant(node.dependenciesState !== -1, "INTERNAL ERROR, can add only dependenciesState !== -1");
     // invariant(observable._observers.indexOf(node) === -1, "INTERNAL ERROR add already added node");
     // invariantObservers(observable);
 
-    ;(observable.observers_ ??= new Set()).add(node)
+    const store = observable[$observerData]
+    if (store === null || store === EMPTY_OBSERVERS) {
+        observable[$observerData] = node
+    } else {
+        ;(observable.observers_ ??= new Set()).add(node)
+    }
     if (observable.lowestObserverState_ > node.dependenciesState_) {
         observable.lowestObserverState_ = node.dependenciesState_
     }
@@ -75,10 +106,15 @@ export function addObserver(observable: IObservable, node: IDerivation) {
     // invariant(observable._observers.indexOf(node) !== -1, "INTERNAL ERROR didn't add node");
 }
 
-export function removeObserver(observable: IObservable, node: IDerivation) {
+export function removeObserver(observable: ObservableWithStore, node: IDerivation) {
     // invariant(globalState.inBatch > 0, "INTERNAL ERROR, remove should be called only inside batch");
     // invariant(observable._observers.indexOf(node) !== -1, "INTERNAL ERROR remove already removed node");
     // invariantObservers(observable);
+    if (observable[$observerData] === node) {
+        observable[$observerData] = EMPTY_OBSERVERS
+        queueForUnobservation(observable)
+        return
+    }
     const observers = observable.observers_
     if (!observers) {
         return
@@ -133,7 +169,7 @@ function runPendingUnobservations() {
         for (let i = 0; i < list.length; i++) {
             const observable = list[i]
             observable.isPendingUnobservation = false
-            if (!observable.observers_ || observable.observers_.size === 0) {
+            if (!hasObservers(observable)) {
                 // release the empty Set so unobserved atoms don't keep paying for it
                 observable.observers_ = null
                 if (observable.isBeingObserved) {
@@ -198,10 +234,7 @@ export function reportObserved(observable: IObservable): boolean {
             }
         }
         return observable.isBeingObserved
-    } else if (
-        (!observable.observers_ || observable.observers_.size === 0) &&
-        globalState.inBatch > 0
-    ) {
+    } else if (globalState.inBatch > 0 && !hasObservers(observable)) {
         queueForUnobservation(observable)
     }
 
@@ -231,21 +264,36 @@ export function reportObserved(observable: IObservable): boolean {
  */
 
 // Called by Atom when its value changes
-export function propagateChanged(observable: IObservable) {
+export function propagateChanged(observable: ObservableWithStore) {
     // invariantLOS(observable, "changed start");
     if (observable.lowestObserverState_ === IDerivationState_.STALE_) {
         return
     }
     observable.lowestObserverState_ = IDerivationState_.STALE_
 
-    // Ideally we use for..of here, but the downcompiled version is really slow...
-    observable.observers_?.forEach(d => {
-        if (d.dependenciesState_ === IDerivationState_.UP_TO_DATE_) {
-            d.onBecomeStale_()
-        }
-        d.dependenciesState_ = IDerivationState_.STALE_
-    })
+    const observers = peekObservers(observable)
+    if (!observers) {
+        return
+    }
+    if (!isSingleObserver(observers)) {
+        observers.forEach(markStale)
+        return
+    }
+
+    markStale(observers)
+    if (observable[$observerData] !== observers) {
+        // A reader joined or replaced itself during invalidation. Continue
+        // over the live Set; the original reader is already stale.
+        observable.observers_?.forEach(markStale)
+    }
     // invariantLOS(observable, "changed end");
+}
+
+function markStale(d: IDerivation) {
+    if (d.dependenciesState_ === IDerivationState_.UP_TO_DATE_) {
+        d.onBecomeStale_()
+    }
+    d.dependenciesState_ = IDerivationState_.STALE_
 }
 
 // Called by ComputedValue when it recalculate and its value changed

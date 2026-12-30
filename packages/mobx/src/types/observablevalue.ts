@@ -1,5 +1,8 @@
 import {
+    $observerData,
     Atom,
+    EMPTY_OBSERVERS,
+    IDerivation,
     IEnhancer,
     IInterceptable,
     IEqualsComparer,
@@ -7,12 +10,16 @@ import {
     checkIfStateModificationsAreAllowed,
     compareDefault,
     createInstanceofPredicate,
+    exposeProperty,
+    getMapEntry,
     getNextId,
     hasInterceptors,
     hasListeners,
     interceptChange,
+    isSingleObserver,
     isSpyEnabled,
     notifyListeners,
+    ObserverData,
     spyReport,
     spyReportEnd,
     spyReportStart,
@@ -99,7 +106,7 @@ export class ObservableValue<T>
             if (__DEV__ && notifySpy) {
                 spyReportStart({
                     type: UPDATE,
-                    object: this,
+                    object: exposeProperty(this),
                     observableKind: "value",
                     debugObjectName: this.name_,
                     newValue,
@@ -178,20 +185,54 @@ export const isObservableValue = createInstanceofPredicate("ObservableValue", Ob
     x: any
 ) => x is IObservableValue<any>
 
+// Most properties and map entries never leave MobX. Keep the first
+// observer in place of the Set until someone asks for observers_.
+export class ObservableProperty<T> extends ObservableValue<T> {
+    constructor(value: T, enhancer: IEnhancer<T>, name: string) {
+        super(value, enhancer, name, false)
+    }
+}
+
+interface PropertyObserverStore {
+    [$observerData]: ObserverData
+}
+
+// Once a Set exists keep it until batch cleanup. A caller may be holding
+// a reference to it, or be in the middle of iterating it.
+Object.defineProperties(ObservableProperty.prototype, {
+    observers_: {
+        get(this: PropertyObserverStore) {
+            const current = this[$observerData]
+            if (current !== EMPTY_OBSERVERS && !isSingleObserver(current)) {
+                return current
+            }
+            const observers = new Set<IDerivation>()
+            if (current !== EMPTY_OBSERVERS) {
+                observers.add(current)
+            }
+            this[$observerData] = observers
+            return observers
+        },
+        set(this: PropertyObserverStore, observers: Set<IDerivation> | null) {
+            this[$observerData] = observers
+        }
+    }
+})
+
 /**
  * The "does this key exist" value of an observable object or map.
  * It deletes itself from `map_` when its last observer is gone.
  * One is made for every key that a derivation looks up, so this avoids
  * allocating an onBUOL Set and a closure for each of them.
  */
-export class KeyPresenceValue<K> extends ObservableValue<boolean> {
+export class KeyPresenceValue<K> extends ObservableProperty<boolean> {
     constructor(
         value: boolean,
         name: string,
         private map_: Map<K, ObservableValue<boolean>>,
         private key_: K
     ) {
-        super(value, referenceEnhancer, name, false)
+        super(value, referenceEnhancer, name)
     }
 
     public onBUO() {
@@ -204,7 +245,7 @@ export class KeyPresenceValue<K> extends ObservableValue<boolean> {
     suspend_() {
         // `getAtom` hands these out, so one can be observed again after it was removed.
         // The key can belong to a newer one by then, which has to stay
-        if (this.map_.get(this.key_) === this) {
+        if (getMapEntry(this.map_, this.key_) === this) {
             this.map_.delete(this.key_)
         }
     }

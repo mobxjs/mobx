@@ -1,7 +1,9 @@
 import { isAction } from "../api/action"
 import {
     $mobx,
+    $observerData,
     IDepTreeNode,
+    ObservableWithStore,
     isAtom,
     isComputedValue,
     isObservableArrayAdministration,
@@ -20,6 +22,22 @@ import {
     endBatch
 } from "../internal"
 
+// Give callers the usual own, writable field before they can copy or freeze the atom.
+export function exposeProperty<T extends ObservableWithStore>(value: T): T {
+    if (value[$observerData] !== undefined && Object.isExtensible(value)) {
+        Object.defineProperties(value, {
+            [$observerData]: { value: undefined, enumerable: false },
+            observers_: {
+                value: value.observers_,
+                writable: true,
+                enumerable: true,
+                configurable: true
+            }
+        })
+    }
+    return value
+}
+
 export function getAtom(thing: any, property?: PropertyKey): IDepTreeNode {
     if (typeof thing === "object" && thing !== null) {
         // objects first: on a proxied object, the set/map checks would subscribe to missing keys
@@ -35,7 +53,7 @@ export function getAtom(thing: any, property?: PropertyKey): IDepTreeNode {
             if (!observable) {
                 die(27, property, getDebugName(thing))
             }
-            return observable
+            return exposeProperty(observable)
         }
         if (isObservableArrayAdministration(adm)) {
             if (property !== undefined) {
