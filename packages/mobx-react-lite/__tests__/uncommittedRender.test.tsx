@@ -1,5 +1,5 @@
 import { act, render } from "@testing-library/react"
-import { getObserverTree, observable, runInAction } from "mobx"
+import { getObserverTree, observable, onBecomeUnobserved, runInAction } from "mobx"
 import * as React from "react"
 import { observer } from "../src"
 
@@ -95,6 +95,18 @@ describe.each([
         expect(countObservers(boxes[0])).toBe(0)
         expect(countObservers(boxes[1])).toBe(0)
     })
+})
+
+test("a throwing onBecomeUnobserved listener does not keep the pending subscription", async () => {
+    const { boxes, unmount, startTransition } = setup()
+    await startTransition(1)
+    onBecomeUnobserved(boxes[0], () => {
+        throw new Error("listener")
+    })
+
+    expect(unmount).toThrow("listener")
+    expect(countObservers(boxes[0])).toBe(0)
+    expect(countObservers(boxes[1])).toBe(0)
 })
 
 test("observer that suspends in an abandoned transition keeps updating", async () => {

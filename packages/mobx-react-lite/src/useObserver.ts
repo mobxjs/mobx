@@ -90,8 +90,12 @@ function createObserverAdministration(baseComponentName: string): ObserverAdmini
                 const { reaction, pendingReaction } = adm
                 adm.reaction = null
                 adm.pendingReaction = null
-                reaction?.dispose()
-                pendingReaction?.dispose()
+                try {
+                    reaction?.dispose()
+                } finally {
+                    // `dispose` can throw, it calls `onBecomeUnobserved` listeners
+                    pendingReaction?.dispose()
+                }
             }
         },
         getSnapshot() {
