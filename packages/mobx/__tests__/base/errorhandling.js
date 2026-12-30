@@ -950,3 +950,70 @@ test("an action ends cleanly when a reaction's onError throws", () => {
 
     d()
 })
+
+describe.each(["autorun", "reaction"])("%s setup", api => {
+    const start = (read, onError) =>
+        api === "autorun"
+            ? autorun(read, { onError })
+            : mobx.reaction(read, voidObserver, { onError })
+    const rethrow = error => {
+        throw error
+    }
+
+    test("retrying failed setup leaves only the successful subscription", () => {
+        const a = observable.box(0)
+        const read = jest.fn(() => {
+            if (a.get() === 0) throw new Error("setup")
+        })
+        expect(() => start(read, rethrow)).toThrow("setup")
+        expect(() => start(read, rethrow)).toThrow("setup")
+        a.set(1)
+        const dispose = start(read, rethrow)
+        a.set(2)
+        dispose()
+        expect(read).toHaveBeenCalledTimes(4)
+        checkGlobalState()
+    })
+
+    test("a handled setup error and a later rethrow keep the subscription alive", () => {
+        const a = observable.box(0)
+        const read = jest.fn(() => {
+            if (a.get() < 2) throw new Error("read")
+        })
+        const dispose = start(read, jest.fn(rethrow).mockImplementationOnce(voidObserver))
+        expect(() => mobx.runInAction(() => a.set(1))).toThrow("read")
+        a.set(2)
+        dispose()
+        expect(read).toHaveBeenCalledTimes(3)
+        checkGlobalState()
+    })
+})
+
+test("failed setup preserves the original error when disposal throws", () => {
+    const a = observable.box(0)
+    const error = new Error("setup")
+    const cleanup = jest.fn(() => {
+        throw new Error("cleanup")
+    })
+    mobx.onBecomeUnobserved(a, cleanup)
+    let caught
+    try {
+        autorun(
+            () => {
+                a.get()
+                throw error
+            },
+            {
+                onError: e => {
+                    throw e
+                }
+            }
+        )
+    } catch (e) {
+        caught = e
+    }
+    expect(caught).toBe(error)
+    expect(cleanup).toHaveBeenCalledTimes(1)
+    mobx.transaction(() => {})
+    checkGlobalState()
+})
