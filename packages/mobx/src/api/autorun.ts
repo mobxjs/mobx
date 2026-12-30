@@ -188,7 +188,9 @@ function startReaction(r: Reaction, opts: IAutorunOptions): IReactionDisposer {
         } catch (error) {
             try {
                 r.dispose()
-            } catch {} // Preserve the setup error if an unobserved hook throws.
+            } catch {
+                // Preserve the setup error if an unobserved hook throws.
+            }
             throw error
         }
     }
