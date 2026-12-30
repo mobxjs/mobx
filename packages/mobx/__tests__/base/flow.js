@@ -251,6 +251,28 @@ test("flows can be cancelled - 2 - finally clauses are run", done => {
     promise.cancel()
 })
 
+test.each(["resolve", "reject"])(
+    "cancelled flow ignores a late %s during cleanup",
+    async settle => {
+        const cleanup = jest.fn()
+        const task = flow(function* () {
+            try {
+                yield Promise[settle]("stale")
+            } finally {
+                try {
+                    cleanup(yield new Promise(() => {}))
+                } catch (error) {
+                    cleanup(error)
+                }
+            }
+        })()
+
+        task.cancel()
+        await expect(task).rejects.toBeInstanceOf(FlowCancellationError)
+        expect(cleanup).not.toHaveBeenCalled()
+    }
+)
+
 test("flows can be cancelled - 3 - throw in finally should be caught", done => {
     const counter = mobx.observable({ counter: 0 })
     const d = mobx.reaction(
