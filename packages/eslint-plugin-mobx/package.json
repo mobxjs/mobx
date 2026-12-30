@@ -1,6 +1,6 @@
 {
     "name": "eslint-plugin-mobx",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "description": "ESLint rules for MobX",
     "main": "dist/index.js",
     "types": "dist/index.d.ts",
@@ -45,7 +45,7 @@
         "test": "npm run test:9 && npm run test:10",
         "test:types": "tsc --noEmit",
         "test:check": "npm run test:types",
-        "prebuild": "rm -rf dist",
+        "prebuild": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
         "build": "tsc",
         "prepublishOnly": "npm run build"
     }

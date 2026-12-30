@@ -4,6 +4,7 @@ import {
     IInterceptable,
     IListenable,
     ObservableValue,
+    KeyPresenceValue,
     checkIfStateModificationsAreAllowed,
     compareDefault,
     createAtom,
@@ -20,7 +21,6 @@ import {
     isPlainObject,
     isSpyEnabled,
     notifyListeners,
-    referenceEnhancer,
     spyReportEnd,
     spyReportStart,
     stringifyKey,
@@ -124,14 +124,13 @@ export class ObservableMap<K = any, V = any>
 
         let entry = this.hasMap_.get(key)
         if (!entry) {
-            const newEntry = (entry = new ObservableValue(
+            entry = new KeyPresenceValue(
                 this.has_(key),
-                referenceEnhancer,
                 __DEV__ ? `${this.name_}.${stringifyKey(key)}?` : "ObservableMap.key?",
-                false
-            ))
-            this.hasMap_.set(key, newEntry)
-            newEntry.onBUOL = new Set([() => this.hasMap_.delete(key)])
+                this.hasMap_,
+                key
+            )
+            this.hasMap_.set(key, entry)
         }
 
         return entry.get()

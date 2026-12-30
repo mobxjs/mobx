@@ -1433,6 +1433,75 @@ test("2346 - subscribe to not yet existing map keys", async () => {
     expect(events).toEqual([42, 84])
 })
 
+test("key atoms are cleaned up after a computed is read in an action", function () {
+    const x = map({ a: 1 })
+    const key = mobx.observable.box("a")
+    const value = mobx.computed(() => x.get(key.get()))
+
+    // nothing observes the computed, it only caches its value until the action ends
+    const values = []
+    runInAction(() => {
+        values.push(value.get())
+        key.set("b")
+        values.push(value.get())
+        expect(Array.from(x.hasMap_.keys())).toEqual(["a", "b"])
+        x.set("b", 2)
+        values.push(value.get())
+    })
+    expect(values).toEqual([1, undefined, 2])
+    expect(Array.from(x.hasMap_.keys())).toEqual([])
+
+    // a key that a reaction still observes stays
+    const events = []
+    const disposer = autorun(function () {
+        events.push(x.has("b"))
+    })
+    runInAction(() => value.get())
+    expect(Array.from(x.hasMap_.keys())).toEqual(["b"])
+    x.delete("b")
+    expect(events).toEqual([true, false])
+    disposer()
+    expect(Array.from(x.hasMap_.keys())).toEqual([])
+})
+
+test("an outdated key atom doesn't remove its successor", function () {
+    const x = map({})
+    let disposer = autorun(function () {
+        x.has("a")
+    })
+    const outdated = mobx.getAtom(x, "a")
+    disposer()
+
+    const events = []
+    disposer = autorun(function () {
+        events.push(x.has("a"))
+    })
+    const successor = mobx.getAtom(x, "a")
+    expect(successor).not.toBe(outdated)
+
+    // the outdated atom becomes observed and unobserved once more
+    autorun(function () {
+        outdated.reportObserved()
+    })()
+    expect(mobx.getAtom(x, "a")).toBe(successor)
+
+    x.set("a", 1)
+    expect(events).toEqual([false, true])
+    disposer()
+    expect(x.hasMap_.has("a")).toBe(false)
+})
+
+test("a key atom is removed before its onBecomeUnobserved listeners run", function () {
+    const x = map({})
+    const disposer = autorun(function () {
+        x.has("a")
+    })
+    const events = []
+    mobx.onBecomeUnobserved(x, "a", () => events.push(x.hasMap_.has("a")))
+    disposer()
+    expect(events).toEqual([false])
+})
+
 test('initialization should not violate `enforceActions: "always"` - discussion #3255', async () => {
     jest.spyOn(console, "warn").mockImplementation(() => {
         throw new Error("console.warn called")

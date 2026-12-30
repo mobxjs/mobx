@@ -1,6 +1,6 @@
 {
     "name": "mobx-react-plugin",
-    "version": "1.0.4",
+    "version": "1.0.5",
     "description": "Wraps React components in `observer`, marks them \"use no memo\" so React Compiler leaves them to MobX, and turns async methods of observable classes into flows.",
     "main": "dist/babel.js",
     "types": "dist/babel.d.ts",
@@ -71,7 +71,7 @@
         "oxc-transform-react": "0.164.0"
     },
     "scripts": {
-        "prebuild": "rm -rf dist",
+        "prebuild": "node -e \"fs.rmSync('dist', { recursive: true, force: true })\"",
         "build": "tsc",
         "test": "jest",
         "test:types": "tsc --noEmit",

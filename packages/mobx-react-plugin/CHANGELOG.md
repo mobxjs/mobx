@@ -1,5 +1,13 @@
 # mobx-react-plugin
 
+## 1.0.5
+
+### Patch Changes
+
+-   [`740cbfb8439a132c42d777c3b14673ac8b928046`](https://github.com/mobxjs/mobx/commit/740cbfb8439a132c42d777c3b14673ac8b928046) [#4835](https://github.com/mobxjs/mobx/pull/4835) Thanks [@Bembaby](https://github.com/Bembaby)! - Keep methods with `await using` declarations async. Converting them to generators produced invalid JavaScript. An explicit flow annotation on such a method now gives a build error.
+
+-   [`51db7b8f4ed14a770af0b9a441979ef73f0309e0`](https://github.com/mobxjs/mobx/commit/51db7b8f4ed14a770af0b9a441979ef73f0309e0) [#4839](https://github.com/mobxjs/mobx/pull/4839) Thanks [@garvit-pandia](https://github.com/garvit-pandia)! - Skip TypeScript casts (`as`, `satisfies` and `!`) when looking for `observer`, `memo` and `forwardRef`. `observer(App as React.FC)` was wrapped twice, which `observer` rejects with an error. `forwardRef(Input as any)` got an observed component instead of a render function. `forwardRef(...) as SelectType` and `(props => ...) as React.FC` were not wrapped, so they did not update.
+
 ## 1.0.4
 
 ### Patch Changes

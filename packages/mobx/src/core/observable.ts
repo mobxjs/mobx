@@ -1,6 +1,7 @@
 import {
     Lambda,
     ComputedValue,
+    KeyPresenceValue,
     IDerivation,
     IDerivationState_,
     globalState,
@@ -139,6 +140,9 @@ function runPendingUnobservations() {
                     // if this observable had reactive observers, trigger the hooks
                     observable.isBeingObserved = false
                     observable.onBUO()
+                } else if (observable instanceof KeyPresenceValue) {
+                    // its observers were computeds read in an action, which doesn't count as being observed
+                    observable.suspend_()
                 }
                 if (observable instanceof ComputedValue) {
                     // computed values are automatically teared down when the last observer leaves
