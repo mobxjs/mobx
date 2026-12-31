@@ -13,6 +13,7 @@ import {
     isPlainObject,
     die,
     allowStateChanges,
+    globalState,
     GenericAbortSignal
 } from "../internal"
 
@@ -188,11 +189,17 @@ export function reaction<T, FireImmediately extends boolean = false>(
 }
 
 function wrapErrorHandler(errorHandler, baseFn) {
-    return function () {
+    return function (_value, _oldValue, r: Reaction) {
         try {
             return baseFn.apply(this, arguments)
         } catch (e) {
-            errorHandler.call(this, e)
+            try {
+                errorHandler.call(this, e)
+            } catch (handlerError) {
+                // runReaction_ is only on the stack if the effect was not deferred by a scheduler
+                if (globalState.trackingContext === r) r.effectHandlerError_ = handlerError
+                throw handlerError
+            }
         }
     }
 }

@@ -20,7 +20,7 @@ import {
     GenericAbortSignal
 } from "../internal"
 
-import { getFlag, setFlag } from "../utils/utils"
+import { EMPTY_OBJECT, getFlag, setFlag } from "../utils/utils"
 
 /**
  * Reactions are a special kind of derivations. Several things distinguishes them from normal reactive computations
@@ -69,6 +69,8 @@ export class Reaction implements IDerivation, IReactionPublic {
     private removeAbortListener_: Lambda | undefined = undefined
     // set when track() rethrows an error that an error handler threw
     private errorReportThrew_ = false
+    // what `onError` threw for an error in the effect during runReaction_, EMPTY_OBJECT if nothing
+    effectHandlerError_: unknown = EMPTY_OBJECT
 
     constructor(
         public name_: string = __DEV__ ? "Reaction@" + getNextId() : "Reaction",
@@ -151,10 +153,12 @@ export class Reaction implements IDerivation, IReactionPublic {
                         }
                     } catch (e) {
                         // the handler already saw the error in track(), don't report the handler's error to it again
-                        if (this.errorReportThrew_) {
+                        if (this.errorReportThrew_ || Object.is(e, this.effectHandlerError_)) {
                             throw e
                         }
                         this.reportExceptionInDerivation_(e)
+                    } finally {
+                        this.effectHandlerError_ = EMPTY_OBJECT
                     }
                 }
             } catch (e) {

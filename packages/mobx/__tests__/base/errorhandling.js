@@ -847,6 +847,91 @@ test("an onError handler that throws runs once and its error is rethrown as is",
     d()
 })
 
+test("a reaction onError handler that throws runs once for effect errors", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    const d = mobx.reaction(
+        () => a.get(),
+        () => {
+            throw new Error("effect")
+        },
+        {
+            onError(e) {
+                calls.push(e.message)
+                throw new Error(`handled ${e.message}`)
+            }
+        }
+    )
+
+    expect(() => a.set(2)).toThrow(new Error("handled effect"))
+    expect(calls).toEqual(["effect"])
+    checkGlobalState()
+
+    expect(() => a.set(3)).toThrow(new Error("handled effect"))
+    expect(calls).toEqual(["effect", "effect"])
+    checkGlobalState()
+
+    d()
+})
+
+test("a reaction onError handler that throws runs once with fireImmediately", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    expect(() =>
+        mobx.reaction(
+            () => a.get(),
+            () => {
+                throw new Error("effect")
+            },
+            {
+                fireImmediately: true,
+                onError(e) {
+                    calls.push(e.message)
+                    throw new Error(`handled ${e.message}`)
+                }
+            }
+        )
+    ).toThrow(new Error("handled effect"))
+    expect(calls).toEqual(["effect"])
+    checkGlobalState()
+})
+
+test("a reaction onError handler that throws still receives a scheduler's own error", () => {
+    const a = mobx.observable.box(1)
+    const calls = []
+    let replaceError = false
+    const d = mobx.reaction(
+        () => a.get(),
+        () => {
+            throw new Error("effect")
+        },
+        {
+            scheduler(run) {
+                try {
+                    run()
+                } catch (e) {
+                    throw replaceError ? new Error("scheduler") : e
+                }
+            },
+            onError(e) {
+                calls.push(e.message)
+                throw new Error(`handled ${e.message}`)
+            }
+        }
+    )
+
+    expect(() => a.set(2)).toThrow(new Error("handled effect"))
+    expect(calls).toEqual(["effect"])
+    checkGlobalState()
+
+    replaceError = true
+    expect(() => a.set(3)).toThrow(new Error("handled scheduler"))
+    expect(calls).toEqual(["effect", "effect", "scheduler"])
+    checkGlobalState()
+
+    d()
+})
+
 test("a throwing global reaction error handler runs once per error", () => {
     const a = mobx.observable.box(1)
     const calls = []
