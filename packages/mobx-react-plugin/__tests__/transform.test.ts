@@ -348,6 +348,27 @@ export const ForwardedInput = observer(forwardRef(Input as any)) as InputType;
 export const ForwardedArea = observer(forwardRef(Area) as AreaType);`
         )
     })
+
+    test("forwardRef result that is observed by reference is not wrapped again", () => {
+        expectTransform(
+            code`
+import { forwardRef } from "react"
+import { observer } from "mobx-react-lite"
+function Input(props, ref) { return <input ref={ref} /> }
+const ForwardedInput = forwardRef(Input) as InputType
+export default observer(ForwardedInput)`,
+            code`
+import { forwardRef } from "react";
+import { observer } from "mobx-react-lite";
+function Input(props, ref) {
+  "use no memo";
+
+  return <input ref={ref} />;
+}
+const ForwardedInput = forwardRef(Input) as InputType;
+export default observer(ForwardedInput);`
+        )
+    })
 })
 
 describe("self references", () => {
