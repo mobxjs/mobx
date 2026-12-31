@@ -9,7 +9,9 @@ import {
     onBecomeUnobserved,
     runInAction,
     makeAutoObservable,
-    getObserverTree
+    getObserverTree,
+    isObservableMap,
+    type ObservableMap
 } from "../../src/mobx"
 
 describe("become-observed", () => {
@@ -735,3 +737,83 @@ test("the observers_ Set is released once the last observer leaves", () => {
     d4()
     expect(observersOf(box)).toBe(null)
 })
+
+const sym = Symbol("prop")
+const unusedSym = Symbol("unused")
+declare const obj: { prop: any; 12: any; [sym]: any }
+declare const map: ObservableMap<number>
+
+declare const onBO: typeof onBecomeObserved | typeof onBecomeUnobserved
+declare const unionWithKeys:
+    | { shared: any; objectOnly: any }
+    | ReturnType<typeof observable.map<"shared" | "mapOnly">>
+declare const unionWithStrings: { prop: any } | ReturnType<typeof observable.map<string>>
+declare const unionWithOtherKeys: { prop: any } | ReturnType<typeof observable.map<number>>
+
+function testTypes() {
+    onBO(obj, "prop", () => {})
+    // @ts-expect-error
+    onBO(obj, "nonExistingProp", () => {})
+
+    onBO(obj, "12", () => {})
+    // number literals are not valid object keys,
+    // but we can not block them without running into issues with the polymorphic `this` type
+    onBO(obj, 12, () => {})
+
+    onBO(obj, sym, () => {})
+    // @ts-expect-error
+    onBO(obj, unusedSym, () => {})
+
+    onBO(map, 1, () => {})
+    // @ts-expect-error
+    onBO(map, false, () => {})
+    // "get" is a map property, which is not a valid key in this case,
+    // but we can not block it without running into issue with objects and the polymorphic `this` type
+    onBO(map, "get", () => {})
+    // @ts-expect-error
+    onBO(map, "nonExistingKey", () => {})
+
+    onBO(unionWithKeys, "shared", () => {})
+    // @ts-expect-error
+    onBO(unionWithKeys, "objectOnly", () => {})
+    // @ts-expect-error
+    onBO(unionWithKeys, "mapOnly", () => {})
+    // @ts-expect-error
+    onBO(unionWithKeys, "get", () => {})
+    if (isObservableMap(unionWithKeys)) {
+        onBO(unionWithKeys, "mapOnly", () => {})
+        onBO(unionWithKeys, "get", () => {})
+    } else {
+        onBO(unionWithKeys, "objectOnly", () => {})
+    }
+
+    onBO(unionWithStrings, "prop", () => {})
+    // @ts-expect-error
+    onBO(unionWithStrings, "arbitrary", () => {})
+    // @ts-expect-error
+    onBO(unionWithStrings, "get", () => {})
+    if (isObservableMap(unionWithStrings)) {
+        onBO(unionWithStrings, "arbitrary", () => {})
+        onBO(unionWithStrings, "get", () => {})
+    }
+
+    // @ts-expect-error
+    onBO(unionWithOtherKeys, "prop", () => {})
+    // @ts-expect-error
+    onBO(unionWithOtherKeys, 1, () => {})
+    // @ts-expect-error
+    onBO(unionWithOtherKeys, "get", () => {})
+    if (isObservableMap(unionWithOtherKeys)) {
+        onBO(unionWithOtherKeys, 1, () => {})
+        onBO(unionWithOtherKeys, "get", () => {})
+    } else {
+        onBO(unionWithOtherKeys, "prop", () => {})
+    }
+
+    class Thing {
+        prop: any
+        constructor() {
+            onBO(this, "prop", () => {})
+        }
+    }
+}

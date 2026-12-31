@@ -13,6 +13,13 @@ import {
 const ON_BECOME_OBSERVED = "onBO"
 const ON_BECOME_UNOBSERVED = "onBUO"
 
+type ObservableMapKey<T extends ObservableMap> = T extends ObservableMap<infer K> ? K : never
+
+type RealObjectKeys<T> = Extract<keyof T, string | symbol> | `${Extract<keyof T, number>}`
+type ObservableMapKeys<T> = T extends ObservableMap<infer K> ? K : never
+type ObjectKeys<T> = T extends ObservableMap ? never : RealObjectKeys<T>
+type ObservableObjectOrMapKey<T> = ObservableMapKeys<T> & ObjectKeys<T>
+
 export function onBecomeObserved(
     value:
         | IObservable
@@ -23,11 +30,18 @@ export function onBecomeObserved(
         | IObservableValue<any>,
     listener: Lambda
 ): Lambda
-export function onBecomeObserved<K, V = any>(
-    value: ObservableMap<K, V> | Object,
-    property: K,
-    listener: Lambda
-): Lambda
+export function onBecomeObserved<
+    T extends ObservableMap,
+    K extends ObservableMapKey<T> = ObservableMapKey<T>
+>(value: T, property: K, listener: Lambda): Lambda
+export function onBecomeObserved<
+    T extends ObservableMap | object,
+    K extends ObservableObjectOrMapKey<T> = ObservableObjectOrMapKey<T>
+>(value: T, property: K, listener: Lambda): Lambda
+export function onBecomeObserved<
+    T extends object,
+    K extends RealObjectKeys<T> | keyof T = RealObjectKeys<T>
+>(value: T, property: K, listener: Lambda): Lambda
 export function onBecomeObserved(thing, arg2, arg3?): Lambda {
     return interceptHook(ON_BECOME_OBSERVED, thing, arg2, arg3)
 }
@@ -42,11 +56,18 @@ export function onBecomeUnobserved(
         | IObservableValue<any>,
     listener: Lambda
 ): Lambda
-export function onBecomeUnobserved<K, V = any>(
-    value: ObservableMap<K, V> | Object,
-    property: K,
-    listener: Lambda
-): Lambda
+export function onBecomeUnobserved<
+    T extends ObservableMap,
+    K extends ObservableMapKey<T> = ObservableMapKey<T>
+>(value: T, property: K, listener: Lambda): Lambda
+export function onBecomeUnobserved<
+    T extends ObservableMap | object,
+    K extends ObservableObjectOrMapKey<T> = ObservableObjectOrMapKey<T>
+>(value: T, property: K, listener: Lambda): Lambda
+export function onBecomeUnobserved<
+    T extends object,
+    K extends RealObjectKeys<T> | keyof T = RealObjectKeys<T>
+>(value: T, property: K, listener: Lambda): Lambda
 export function onBecomeUnobserved(thing, arg2, arg3?): Lambda {
     return interceptHook(ON_BECOME_UNOBSERVED, thing, arg2, arg3)
 }
