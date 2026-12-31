@@ -82,6 +82,17 @@ export const App = () => <div />`
         expect(result!.code).toContain("observer(function App()")
     })
 
+    test("JSON and style files are skipped when include matches them", async () => {
+        const plugin = createPlugin({ include: ["src/**"] })
+        const json = `{ "welcome": "Hello <b>world</b>" }`
+        const css = `a { background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg"/>') }`
+        expect(await plugin.transform(json, "/project/src/en.json")).toBeNull()
+        expect(await plugin.transform(css, "/project/src/App.css")).toBeNull()
+        expect(await plugin.transform(css, "/project/src/App.module.scss")).toBeNull()
+        const result = await plugin.transform(COMPONENT, "/project/src/App.tsx")
+        expect(result!.code).toContain("observer(function App()")
+    })
+
     test("plugin options are forwarded", async () => {
         const plugin = createPlugin({ observer: { useNoMemo: false } })
         const result = await plugin.transform(COMPONENT, "/project/src/App.tsx")

@@ -196,7 +196,7 @@ mobxReactPlugin({
 | ------- | --------------------------------------------------------- |
 | `babel` | Extra Babel options merged into the transform (advanced). |
 
-The Vite plugin's `include` defaults to `.js`, `.jsx`, `.ts`, `.tsx` (and their `.mjs`/`.cjs`/`.mts`/`.cts` variants).
+The Vite plugin's `include` defaults to `.js`, `.jsx`, `.ts`, `.tsx` (and their `.mjs`/`.cjs`/`.mts`/`.cts` variants). JSON and style files are always skipped.
 
 ## What gets transformed
 

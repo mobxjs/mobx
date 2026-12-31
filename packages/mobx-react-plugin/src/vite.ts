@@ -8,6 +8,8 @@ import { neededTransforms, TS_FILE_RE } from "./precheck"
 import { OBSERVER_SOURCE } from "./transform"
 
 const DEFAULT_INCLUDE = /\.[cm]?[jt]sx?$/
+// Vite turns these into JS after the "pre" plugins.
+const JSON_OR_CSS_RE = /\.(?:json|css|less|sass|scss|styl|stylus|pcss|postcss|sss)$/
 // Babel accepts `false`, the typings do not.
 const NO_INPUT_SOURCE_MAP = false as unknown as TransformOptions["inputSourceMap"]
 
@@ -63,7 +65,7 @@ function mobxReactPlugin(options: mobxReactPlugin.Options = {}): mobxReactPlugin
                 return null
             }
             const filename = id.split("?")[0]
-            if (!shouldProcessFile(filename, root, normalized)) {
+            if (JSON_OR_CSS_RE.test(filename) || !shouldProcessFile(filename, root, normalized)) {
                 return null
             }
             if (!extraTransforms) {
