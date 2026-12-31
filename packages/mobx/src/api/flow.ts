@@ -69,6 +69,7 @@ export const flow: Flow = assign(
                 __DEV__ ? `${name} - runid: ${runId} - init` : name,
                 generator
             ).apply(ctx, args)
+            let cancelled = false
             let rejector: (error: any) => void
             let pendingPromise: CancellablePromise<any> | undefined = undefined
 
@@ -77,6 +78,9 @@ export const flow: Flow = assign(
                 rejector = reject
 
                 function onFulfilled(res: any) {
+                    if (cancelled) {
+                        return
+                    }
                     pendingPromise = undefined
                     let ret
                     try {
@@ -92,6 +96,9 @@ export const flow: Flow = assign(
                 }
 
                 function onRejected(err: any) {
+                    if (cancelled) {
+                        return
+                    }
                     pendingPromise = undefined
                     let ret
                     try {
@@ -123,6 +130,9 @@ export const flow: Flow = assign(
 
             const cancelActionName = __DEV__ ? `${name} - runid: ${runId} - cancel` : name
             promise.cancel = action(cancelActionName, function () {
+                // A previous yield can settle while gen.return() is suspended in finally.
+                // Its result must never resume that cleanup step.
+                cancelled = true
                 try {
                     if (pendingPromise) {
                         cancelPromise(pendingPromise)
