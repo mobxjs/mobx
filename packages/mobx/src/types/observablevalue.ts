@@ -1,5 +1,8 @@
 import {
+    $observerData,
     Atom,
+    EMPTY_OBSERVERS,
+    IDerivation,
     IEnhancer,
     IInterceptable,
     IEqualsComparer,
@@ -7,12 +10,15 @@ import {
     checkIfStateModificationsAreAllowed,
     compareDefault,
     createInstanceofPredicate,
+    exposeAtom,
     getNextId,
     hasInterceptors,
     hasListeners,
     interceptChange,
+    isSingleObserver,
     isSpyEnabled,
     notifyListeners,
+    ObserverData,
     spyReport,
     spyReportEnd,
     spyReportStart,
@@ -99,7 +105,7 @@ export class ObservableValue<T>
             if (__DEV__ && notifySpy) {
                 spyReportStart({
                     type: UPDATE,
-                    object: this,
+                    object: exposeAtom(this),
                     observableKind: "value",
                     debugObjectName: this.name_,
                     newValue,
@@ -178,20 +184,53 @@ export const isObservableValue = createInstanceofPredicate("ObservableValue", Ob
     x: any
 ) => x is IObservableValue<any>
 
+// Use the compact slot only for internal properties, not standalone boxes.
+export class ObservableProperty<T> extends ObservableValue<T> {
+    declare [$observerData]?: ObserverData
+
+    constructor(value: T, enhancer: IEnhancer<T>, name: string) {
+        super(value, enhancer, name, false)
+    }
+}
+
+Object.defineProperties(ObservableProperty.prototype, {
+    // compareShallow and compareStructural check the constructor as well as the fields.
+    constructor: { value: ObservableValue },
+    // Another copy of MobX may read this field directly. Once a Set exists,
+    // keep it until batch cleanup, even if it shrinks back to one observer.
+    observers_: {
+        get(this: ObservableProperty<unknown>) {
+            const current = this[$observerData]
+            if (current !== EMPTY_OBSERVERS && !isSingleObserver(current)) {
+                return current ?? null
+            }
+            const observers = new Set<IDerivation>()
+            if (current !== EMPTY_OBSERVERS) {
+                observers.add(current)
+            }
+            this[$observerData] = observers
+            return observers
+        },
+        set(this: ObservableProperty<unknown>, observers: Set<IDerivation> | null) {
+            this[$observerData] = observers
+        }
+    }
+})
+
 /**
  * The "does this key exist" value of an observable object or map.
  * It deletes itself from `map_` when its last observer is gone.
  * One is made for every key that a derivation looks up, so this avoids
  * allocating an onBUOL Set and a closure for each of them.
  */
-export class KeyPresenceValue<K> extends ObservableValue<boolean> {
+export class KeyPresenceValue<K> extends ObservableProperty<boolean> {
     constructor(
         value: boolean,
         name: string,
         private map_: Map<K, ObservableValue<boolean>>,
         private key_: K
     ) {
-        super(value, referenceEnhancer, name, false)
+        super(value, referenceEnhancer, name)
     }
 
     public onBUO() {

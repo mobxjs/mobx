@@ -12,6 +12,7 @@ import {
     IEnhancer,
     IInterceptable,
     IListenable,
+    ObservableProperty,
     ObservableValue,
     KeyPresenceValue,
     addHiddenProp,
@@ -404,11 +405,10 @@ export class ObservableObjectAdministration
                 defineProperty(this.target_, key, descriptor)
             }
 
-            const observable = new ObservableValue(
+            const observable = new ObservableProperty(
                 value,
                 enhancer,
-                __DEV__ ? `${this.name_}.${key.toString()}` : "ObservableObject.key",
-                false
+                __DEV__ ? `${this.name_}.${key.toString()}` : "ObservableObject.key"
             )
 
             this.values_.set(key, observable)

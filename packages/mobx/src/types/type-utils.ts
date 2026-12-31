@@ -1,6 +1,7 @@
 import { isAction } from "../api/action"
 import {
     $mobx,
+    $observerData,
     IDepTreeNode,
     isAtom,
     isComputedValue,
@@ -19,6 +20,21 @@ import {
     startBatch,
     endBatch
 } from "../internal"
+
+// Restore the normal field before a caller can copy or freeze the atom.
+export function exposeAtom<T extends IDepTreeNode>(atom: T): T {
+    if (!isAtom(atom) || !($observerData in atom) || atom[$observerData] === undefined) {
+        return atom
+    }
+    if (Object.isExtensible(atom)) {
+        const set = atom.observers_
+        Object.defineProperties(atom, {
+            [$observerData]: { value: undefined, enumerable: false },
+            observers_: { value: set, enumerable: true, writable: true, configurable: true }
+        })
+    }
+    return atom
+}
 
 export function getAtom(thing: any, property?: PropertyKey): IDepTreeNode {
     if (typeof thing === "object" && thing !== null) {
@@ -79,7 +95,7 @@ export function getAdministration(thing: any, property?: string) {
         die(29)
     }
     if (property !== undefined) {
-        return getAdministration(getAtom(thing, property))
+        return getAdministration(exposeAtom(getAtom(thing, property)))
     }
     if (isAtom(thing) || isComputedValue(thing) || isReaction(thing)) {
         return thing

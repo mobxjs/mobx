@@ -3,6 +3,7 @@ import {
     IEnhancer,
     IInterceptable,
     IListenable,
+    ObservableProperty,
     ObservableValue,
     KeyPresenceValue,
     checkIfStateModificationsAreAllowed,
@@ -240,11 +241,10 @@ export class ObservableMap<K = any, V = any>
     private addValue_(key: K, newValue: V) {
         checkIfStateModificationsAreAllowed(this.keysAtom_)
         transaction(() => {
-            const observable = new ObservableValue(
+            const observable = new ObservableProperty(
                 newValue,
                 this.enhancer_,
-                __DEV__ ? `${this.name_}.${stringifyKey(key)}` : "ObservableMap.key",
-                false
+                __DEV__ ? `${this.name_}.${stringifyKey(key)}` : "ObservableMap.key"
             )
             this.data_.set(key, observable)
             newValue = (observable as any).value_ // value might have been changed

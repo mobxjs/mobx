@@ -5,7 +5,7 @@ import {
     Annotation,
     MakeResult,
     assert20223DecoratorType,
-    ObservableValue,
+    ObservableProperty,
     asObservableObject,
     getDecoratedMemberKey,
     $mobx
@@ -78,13 +78,12 @@ export function decorateObservable20223_(
         ;(adm.lazyObservableKeys_ ??= new Map()).set(
             name,
             () =>
-                new ObservableValue(
+                new ObservableProperty(
                     value,
                     ann.options_?.enhancer_ ?? deepEnhancer,
                     __DEV__
                         ? `${adm.name_}.${context.name.toString()}`
-                        : `ObservableObject.${context.name.toString()}`,
-                    false
+                        : `ObservableObject.${context.name.toString()}`
                 )
         )
         return adm

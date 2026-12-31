@@ -4,6 +4,7 @@ import {
     IObservable,
     addObserver,
     globalState,
+    hasObservers,
     isComputedValue,
     removeObserver
 } from "../internal"
@@ -134,11 +135,10 @@ export function checkIfStateModificationsAreAllowed(atom: IAtom) {
     if (!__DEV__) {
         return
     }
-    const hasObservers = !!atom.observers_ && atom.observers_.size > 0
     // Should not be possible to change observed state outside strict mode, except during initialization, see #563
     if (
         !globalState.allowStateChanges &&
-        (hasObservers || globalState.enforceActions === "always")
+        (hasObservers(atom) || globalState.enforceActions === "always")
     ) {
         console.warn(
             "[MobX] " +
