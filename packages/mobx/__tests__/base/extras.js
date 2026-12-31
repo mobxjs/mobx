@@ -520,6 +520,53 @@ test("deepEquals should yield correct results for complex objects #1118 - 2", ()
     expect(mobx.compareStructural(a1, a4)).toBe(false)
 })
 
+test("compareStructural follows cycles through collections", () => {
+    const a = new Map()
+    const b = mobx.observable.map()
+    a.set("next", a)
+    b.set("next", b)
+    expect(mobx.compareStructural(a, b)).toBe(true)
+    expect(mobx.compareShallow(a, b)).toBe(false)
+
+    const indirect = new Map([["next", a]])
+    expect(mobx.compareStructural(indirect, b)).toBe(false)
+    expect(mobx.compareStructural(b, indirect)).toBe(false)
+
+    a.set("label", "a")
+    b.set("label", "b")
+    expect(mobx.compareStructural(a, b)).toBe(false)
+})
+
+test.each([
+    ["set", () => new Set(), "add"],
+    ["observable set", () => mobx.observable.set(), "add"],
+    ["observable array", () => mobx.observable.array(), "push"]
+])("reaction skips equal cyclic %s values", (_, create, append) => {
+    function cycle(label) {
+        const value = create()
+        value[append](value)
+        value[append](label)
+        return value
+    }
+
+    const current = mobx.observable.box(cycle("a"), { deep: false })
+    const onError = jest.fn()
+    const seen = []
+    const dispose = mobx.reaction(
+        () => current.get(),
+        value => seen.push(value),
+        { equals: mobx.compareStructural, onError }
+    )
+
+    current.set(cycle("a"))
+    const changed = cycle("b")
+    current.set(changed)
+    dispose()
+    expect(onError).not.toHaveBeenCalled()
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toBe(changed)
+})
+
 test("compareShallow should require types to be equal", () => {
     const sh = mobx.compareShallow
     const obs = mobx.observable
@@ -614,6 +661,8 @@ test("compareShallow should work", () => {
     expect(sh({ a: 1, b: 2 }, { a: 1 })).toBe(false)
     expect(sh({ a: 1 }, { a: 1, b: 2 })).toBe(false)
     expect(sh({ a: {} }, { a: {} })).toBe(false)
+    expect(sh({ a: new Map() }, { a: new Map() })).toBe(false)
+    expect(sh({ a: new Set() }, { a: new Set() })).toBe(false)
 
     // Observable tests
     expect(sh(obs({ a: 1, b: 2 }), obs({ a: 1, b: 2 }))).toBe(true)

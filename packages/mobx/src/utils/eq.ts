@@ -76,12 +76,14 @@ function eq(a: any, b: any, depth: number, aStack?: any[], bStack?: any[]) {
         case "[object Set]":
             // Maps and Sets are unwrapped to arrays of entry-pairs, adding an incidental level.
             // Hide this extra level by increasing the depth.
-            if (depth >= 0) {
+            if (depth > 0) {
                 depth++
             }
             break
     }
-    // Unwrap any wrapped objects.
+    // Unwrapping a collection creates a fresh array. Track the original pair for cycles.
+    const originalA = a
+    const originalB = b
     a = unwrap(a)
     b = unwrap(b)
 
@@ -127,14 +129,16 @@ function eq(a: any, b: any, depth: number, aStack?: any[], bStack?: any[]) {
     while (length--) {
         // Linear search. Performance is inversely proportional to the number of
         // unique nested structures.
-        if (aStack[length] === a) {
-            return bStack[length] === b
+        const seenA = aStack[length] === originalA
+        const seenB = bStack[length] === originalB
+        if (seenA || seenB) {
+            return seenA && seenB
         }
     }
 
     // Add the first object to the stack of traversed objects.
-    aStack.push(a)
-    bStack.push(b)
+    aStack.push(originalA)
+    bStack.push(originalB)
 
     // Recursively compare objects and arrays.
     if (areArrays) {
