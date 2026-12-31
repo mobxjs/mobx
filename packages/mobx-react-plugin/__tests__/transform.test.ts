@@ -204,6 +204,64 @@ const X: FC<P> = observer(function X(p) {
 });`
         )
     })
+
+    // Vite's dev server rejects `function Card(...): Element` next to `const Card`
+    test("TypeScript overload signatures of wrapped components are removed", () => {
+        expectTransform(
+            code`
+export function Card(props: LinkProps): Element
+export function Card(props: ButtonProps): Element
+export function Card(props: any) { return <div /> }
+function Row(props: { id: string }): Element
+function Row(props: { index: number }): Element
+function Row(props: any) { return <Row /> }
+export default function (props: LinkProps): Element
+export default function (props: any) { return <Card /> }`,
+            code`
+import { observer } from "mobx-react-lite";
+export const Card = observer(function Card(props: any) {
+  "use no memo";
+
+  return <div />;
+});
+const Row = observer(function Row(props: any) {
+  "use no memo";
+
+  return <_Row />;
+});
+const _Row = Row;
+export default observer(function Component(props: any) {
+  "use no memo";
+
+  return <Card />;
+});`
+        )
+    })
+
+    test("overload signatures of functions that stay function declarations are kept", () => {
+        expectTransform(
+            code`
+import { observer } from "mobx-react-lite"
+function format(value: string): string
+function format(value: any) { return String(value) }
+function Card(props: LinkProps): Element
+function Card(props: any) { return <div>{format(props.id)}</div> }
+export default observer(Card)`,
+            code`
+import { observer } from "mobx-react-lite";
+function format(value: string): string;
+function format(value: any) {
+  return String(value);
+}
+function Card(props: LinkProps): Element;
+function Card(props: any) {
+  "use no memo";
+
+  return <div>{format(props.id)}</div>;
+}
+export default observer(Card);`
+        )
+    })
 })
 
 describe("TypeScript casts", () => {

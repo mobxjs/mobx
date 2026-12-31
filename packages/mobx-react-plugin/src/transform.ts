@@ -808,6 +808,7 @@ function wrapComponent(ctx: Context, candidate: Candidate): void {
 
     if (site.kind === "declaration") {
         const decl = fn as NodePath<t.FunctionDeclaration>
+        removeOverloads(ctx, decl.node)
         const call = t.callExpression(observer(), [buildFunctionExpression(ctx, decl.node, fnName)])
         if (site.exportKind === "default") {
             const exportPath = decl.parentPath as NodePath<t.ExportDefaultDeclaration>
@@ -872,6 +873,19 @@ function wrapComponent(ctx: Context, candidate: Candidate): void {
     }
 
     ctx.result.wrapped.push(name ?? "<anonymous>")
+}
+
+// `function Card(props: Props): Element` can only precede `function Card`, not `const Card`
+function removeOverloads(ctx: Context, fn: t.FunctionDeclaration): void {
+    for (const stmt of ctx.program.get("body")) {
+        const decl =
+            stmt.isExportNamedDeclaration() || stmt.isExportDefaultDeclaration()
+                ? (stmt.get("declaration") as NodePath)
+                : stmt
+        if (decl.isTSDeclareFunction() && decl.node.id?.name === fn.id?.name) {
+            stmt.remove()
+        }
+    }
 }
 
 function constDeclaration(
