@@ -1,5 +1,13 @@
 # mobx-react-plugin
 
+## 1.0.6
+
+### Patch Changes
+
+-   [`b7af71f67cfd5bc843b0377cb690fe0fe68282e5`](https://github.com/mobxjs/mobx/commit/b7af71f67cfd5bc843b0377cb690fe0fe68282e5) [#4867](https://github.com/mobxjs/mobx/pull/4867) Thanks [@manisharai01](https://github.com/manisharai01)! - Turn `async` methods into flows when the arguments of `makeAutoObservable` or `makeObservable` have a TypeScript cast (`as`, `satisfies` or `!`). With `makeAutoObservable({ ... } satisfies Store)` or `makeAutoObservable(this as any)` the methods stayed `async`, so state changes after `await` ran outside an action.
+
+-   [`4691f9f0618b73c2c6c766271d44e23460cdf9f0`](https://github.com/mobxjs/mobx/commit/4691f9f0618b73c2c6c766271d44e23460cdf9f0) [#4866](https://github.com/mobxjs/mobx/pull/4866) Thanks [@manisharai01](https://github.com/manisharai01)! - Support components with TypeScript overload signatures. `function Card(props: LinkProps): JSX.Element` was left next to the generated `const Card`, and the Vite dev server failed with "Identifier `Card` has already been declared".
+
 ## 1.0.5
 
 ### Patch Changes

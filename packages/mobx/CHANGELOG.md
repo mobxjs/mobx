@@ -1,5 +1,11 @@
 # mobx
 
+## 7.2.0
+
+### Minor Changes
+
+-   [`05e8f398506bb4129fffc7a6e014ab75e89ddd73`](https://github.com/mobxjs/mobx/commit/05e8f398506bb4129fffc7a6e014ab75e89ddd73) [#4844](https://github.com/mobxjs/mobx/pull/4844) Thanks [@GharsallahDev](https://github.com/GharsallahDev)! - `Object.keys`, `Object.values`, `Object.entries`, object spread and `for...in` on an observable array are now tracked, like on an observable object. Reactions and observer components that read an empty array this way did not run when items were added.
+
 ## 7.1.11
 
 ### Patch Changes
