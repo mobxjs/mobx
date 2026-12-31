@@ -1009,14 +1009,15 @@ function wrapForwardRefCallSites(ctx: Context, name: string): void {
         if (!skipCasts(call.get("arguments")[0]).isIdentifier({ name })) {
             continue
         }
-        const parent = outermostCast(call).parentPath
+        const outerCall = outermostCast(call)
+        const parent = outerCall.parentPath
         if (
             parent?.isCallExpression() &&
             getWrapperKind(ctx, parent.get("callee")) === "observer"
         ) {
             continue
         }
-        const variableName = moduleVariableName(ctx, call)
+        const variableName = moduleVariableName(ctx, outerCall)
         if (variableName !== null && ctx.observedNames.has(variableName)) {
             continue
         }
@@ -1028,11 +1029,11 @@ function wrapForwardRefCallSites(ctx: Context, name: string): void {
     }
 }
 
-function moduleVariableName(ctx: Context, call: CallPath): string | null {
-    const declarator = call.parentPath
+function moduleVariableName(ctx: Context, init: NodePath): string | null {
+    const declarator = init.parentPath
     if (
-        declarator.isVariableDeclarator() &&
-        declarator.node.init === call.node &&
+        declarator?.isVariableDeclarator() &&
+        declarator.node.init === init.node &&
         ctx.t.isIdentifier(declarator.node.id) &&
         declarator.scope === ctx.program.scope
     ) {
