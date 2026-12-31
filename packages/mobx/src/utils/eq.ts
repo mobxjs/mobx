@@ -80,6 +80,12 @@ function eq(a: any, b: any, depth: number, aStack?: any[], bStack?: any[]) {
                 depth++
             }
             break
+        default:
+            // `Temporal`, `URL` and `URLSearchParams` objects have no own keys to compare.
+            // Not `"" + a`, because that throws for `Temporal` objects.
+            if (/ (Temporal\.|URL)/.test(className) && `${a}` !== `${b}`) {
+                return false
+            }
     }
     // Unwrap any wrapped objects.
     a = unwrap(a)
