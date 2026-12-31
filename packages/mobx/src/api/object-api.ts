@@ -12,7 +12,8 @@ import {
     isObservableObject,
     startBatch,
     die,
-    arrayFrom
+    arrayFrom,
+    getPlainObjectKeys
 } from "../internal"
 
 export function keys<K>(map: ObservableMap<K, any>): ReadonlyArray<K>
@@ -87,8 +88,11 @@ export function set(obj: any, key: any, value?: any): void {
         startBatch()
         const values = key
         try {
-            for (let key in values) {
-                set(obj, key, values[key])
+            // Same keys as `ObservableMap.merge`/`replace`, so enumerable
+            // symbol keys are kept too (`for...in` never returns them).
+            // The guard keeps `set(obj, null)` a no-op, as `for...in` did.
+            if (values) {
+                getPlainObjectKeys(values).forEach(key => set(obj, key, values[key]))
             }
         } finally {
             endBatch()
