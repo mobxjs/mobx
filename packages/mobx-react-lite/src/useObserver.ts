@@ -51,7 +51,7 @@ function createObserverAdministration(baseComponentName: string): ObserverAdmini
             if (!adm.reaction) {
                 // We've lost our reaction and therefore all subscriptions, occurs when:
                 // 1. Timer based finalization registry disposed reaction before component mounted.
-                // 2. React "re-mounts" same component without calling render in between (typically <StrictMode>).
+                // 2. React "re-mounts" same component without calling render in between (<StrictMode>, <Activity>).
                 // We have to recreate reaction and schedule re-render to recreate subscriptions,
                 // even if state did not change.
                 createReaction(adm)
@@ -59,6 +59,10 @@ function createObserverAdministration(baseComponentName: string): ObserverAdmini
                 // So we make sure that is not the case
                 adm.stateVersion = Symbol()
             }
+            // React can reconnect effects without calling render (<StrictMode>, <Activity>), in which case
+            // `useSyncExternalStore` may not compare snapshots on its own.
+            // Doesn't cause a re-render if the snapshot did not change.
+            onStoreChange()
 
             return () => {
                 adm.onStoreChange = null
