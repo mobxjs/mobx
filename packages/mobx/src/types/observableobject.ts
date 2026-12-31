@@ -2,6 +2,7 @@ import {
     CreateObservableOptions,
     getAnnotationFromOptions,
     propagateChanged,
+    hasObservers,
     isAnnotation,
     $mobx,
     Atom,
@@ -490,6 +491,10 @@ export class ObservableObjectAdministration
         // No such prop
         if (!hasProp(this.target_, key)) {
             return true
+        }
+        const current = this.values_.get(key)
+        if (current instanceof ObservableValue && hasObservers(current)) {
+            checkIfStateModificationsAreAllowed(current)
         }
 
         // Intercept
