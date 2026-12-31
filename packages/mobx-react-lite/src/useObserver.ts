@@ -7,6 +7,10 @@ import { observerFinalizationRegistry } from "./utils/observerFinalizationRegist
 // otherwise it will prevent GC and therefore reaction disposal via FinalizationRegistry.
 type ObserverAdministration = {
     reaction: Reaction | null // also serves as disposed flag
+    // Tracks a re-render that React has not committed (yet), see `getRenderReaction`
+    pendingReaction: Reaction | null
+    // `reaction` or `pendingReaction` fired and the component did not re-render yet
+    isInvalidated: boolean
     onStoreChange: Function | null // also serves as mounted flag
     // stateVersion that 'ticks' for every time the reaction fires
     // tearing is still present,
@@ -18,16 +22,35 @@ type ObserverAdministration = {
     // These don't depend on state/props, therefore we can keep them here instead of `useCallback`
     subscribe: Parameters<typeof React.useSyncExternalStore>[0]
     getSnapshot: Parameters<typeof React.useSyncExternalStore>[1]
+    commitPendingReaction: () => void
 }
 
-function createReaction(adm: ObserverAdministration) {
-    adm.reaction = new Reaction(`observer${adm.name}`, () => {
+function createReaction(adm: ObserverAdministration): Reaction {
+    return new Reaction(`observer${adm.name}`, () => {
+        adm.isInvalidated = true
         adm.stateVersion = Symbol()
         // onStoreChange won't be available until the component "mounts".
         // If state changes in between initial render and mount,
         // `useSyncExternalStore` should handle that by checking the state version and issuing update.
         adm.onStoreChange?.()
     })
+}
+
+// React can throw away a re-render of a mounted component (interrupted or suspended transition)
+// and keep showing the previous output. The subscriptions of that output must survive,
+// so such a render is tracked by its own reaction, which replaces the current one on commit.
+function getRenderReaction(adm: ObserverAdministration): Reaction {
+    if (adm.onStoreChange && !adm.isInvalidated) {
+        return (adm.pendingReaction ??= createReaction(adm))
+    }
+    // Not mounted: there is no output to keep up to date.
+    // Invalidated: the output is outdated anyway and `useSyncExternalStore` keeps
+    // the update scheduled until it's committed, so the reaction can be reused.
+    adm.isInvalidated = false
+    const { pendingReaction } = adm
+    adm.pendingReaction = null
+    pendingReaction?.dispose()
+    return adm.reaction!
 }
 
 // This must stay a module-level factory and must NOT be inlined into `useObserver`:
@@ -42,6 +65,8 @@ function createReaction(adm: ObserverAdministration) {
 function createObserverAdministration(baseComponentName: string): ObserverAdministration {
     const adm: ObserverAdministration = {
         reaction: null,
+        pendingReaction: null,
+        isInvalidated: false,
         onStoreChange: null,
         stateVersion: Symbol(),
         name: baseComponentName,
@@ -54,7 +79,7 @@ function createObserverAdministration(baseComponentName: string): ObserverAdmini
                 // 2. React "re-mounts" same component without calling render in between (typically <StrictMode>).
                 // We have to recreate reaction and schedule re-render to recreate subscriptions,
                 // even if state did not change.
-                createReaction(adm)
+                adm.reaction = createReaction(adm)
                 // `onStoreChange` won't force update if subsequent `getSnapshot` returns same value.
                 // So we make sure that is not the case
                 adm.stateVersion = Symbol()
@@ -62,12 +87,27 @@ function createObserverAdministration(baseComponentName: string): ObserverAdmini
 
             return () => {
                 adm.onStoreChange = null
-                adm.reaction?.dispose()
+                const { reaction, pendingReaction } = adm
                 adm.reaction = null
+                adm.pendingReaction = null
+                try {
+                    reaction?.dispose()
+                } finally {
+                    // `dispose` can throw, it calls `onBecomeUnobserved` listeners
+                    pendingReaction?.dispose()
+                }
             }
         },
         getSnapshot() {
             return adm.stateVersion
+        },
+        commitPendingReaction() {
+            if (adm.pendingReaction) {
+                const { reaction } = adm
+                adm.reaction = adm.pendingReaction
+                adm.pendingReaction = null
+                reaction?.dispose()
+            }
         }
     }
     return adm
@@ -89,14 +129,16 @@ export function useObserver<T>(render: () => T, baseComponentName: string = "obs
 
     if (!adm.reaction) {
         // First render or reaction was disposed by registry before subscribe
-        createReaction(adm)
+        adm.reaction = createReaction(adm)
         // StrictMode/ConcurrentMode/Suspense may mean that our component is
         // rendered and abandoned multiple times, so we need to track leaked
         // Reactions.
         observerFinalizationRegistry.register(admRef, adm, adm)
     }
 
-    React.useDebugValue(adm.reaction!, getDependencyTree)
+    const reaction = getRenderReaction(adm)
+
+    React.useDebugValue(reaction, getDependencyTree)
 
     React.useSyncExternalStore(
         // Both of these must be stable, otherwise it would keep resubscribing every render.
@@ -105,12 +147,16 @@ export function useObserver<T>(render: () => T, baseComponentName: string = "obs
         adm.getSnapshot
     )
 
+    // Passive effects are flushed before the next render starts,
+    // so the pending reaction always belongs to the render that was committed.
+    React.useEffect(adm.commitPendingReaction, [reaction])
+
     // render the original component, but have the
     // reaction track the observables, so that rendering
     // can be invalidated (see above) once a dependency changes
     let renderResult!: T
     let exception
-    adm.reaction!.track(() => {
+    reaction.track(() => {
         try {
             renderResult = render()
         } catch (e) {
