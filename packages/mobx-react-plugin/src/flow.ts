@@ -70,6 +70,19 @@ export function transformFlows(types: Types, program: NodePath<t.Program>): Flow
     return ctx.result
 }
 
+// `this as any` and `{ ... } satisfies Store` are just `this` and `{ ... }` at runtime
+function skipCasts(ctx: Context, node: t.Node | null | undefined): t.Node | null | undefined {
+    const { t } = ctx
+    while (
+        t.isTSAsExpression(node) ||
+        t.isTSSatisfiesExpression(node) ||
+        t.isTSNonNullExpression(node)
+    ) {
+        node = node.expression
+    }
+    return node
+}
+
 function classifyAnnotation(ctx: Context, node: t.Node | null | undefined): Classification {
     const known = ctx.t.isIdentifier(node) ? KNOWN_ANNOTATIONS.get(node.name) : undefined
     return known ?? OTHER_ANNOTATION
@@ -86,8 +99,9 @@ function memberName(ctx: Context, key: t.Node, computed: boolean): string | null
     return null
 }
 
-function parseAnnotations(ctx: Context, node: t.Node | null | undefined): Annotations {
+function parseAnnotations(ctx: Context, arg: t.Node | null | undefined): Annotations {
     const { t } = ctx
+    const node = skipCasts(ctx, arg)
     if (node == null || t.isNullLiteral(node) || t.isIdentifier(node, { name: "undefined" })) {
         return new Map()
     }
@@ -226,7 +240,7 @@ function findClassTarget(ctx: Context, cls: NodePath<t.Class>): Target | null {
         CallExpression(call) {
             const callee = call.node.callee
             const args = call.node.arguments
-            if (!t.isIdentifier(callee) || !t.isThisExpression(args[0])) {
+            if (!t.isIdentifier(callee) || !t.isThisExpression(skipCasts(ctx, args[0]))) {
                 return
             }
             if (callee.name === "makeAutoObservable") {
@@ -263,7 +277,8 @@ function transformClass(ctx: Context, cls: NodePath<t.Class>): void {
     }
 }
 
-function objectLiteralOf(ctx: Context, node: t.Node | undefined): t.ObjectExpression | null {
+function objectLiteralOf(ctx: Context, arg: t.Node | undefined): t.ObjectExpression | null {
+    const node = skipCasts(ctx, arg)
     return ctx.t.isObjectExpression(node) ? node : null
 }
 
