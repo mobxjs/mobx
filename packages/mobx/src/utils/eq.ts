@@ -4,6 +4,7 @@ import {
     isObservableMap,
     isES6Set,
     isObservableSet,
+    getObservableAccessorKeys,
     hasProp,
     isFunction,
     objectPrototype,
@@ -161,6 +162,16 @@ function eq(a: any, b: any, depth: number, aStack?: any[], bStack?: any[]) {
             // Deep compare each member
             const key = keys[i]
             if (!(hasProp(b, key) && eq(a[key], b[key], depth - 1, aStack, bStack))) {
+                return false
+            }
+        }
+        // `@observable accessor` fields live on the prototype, so `Object.keys` leaves them out
+        const accessorKeys = getObservableAccessorKeys(a) as string[]
+        if (getObservableAccessorKeys(b).length !== accessorKeys.length) {
+            return false
+        }
+        for (const key of accessorKeys) {
+            if (!(key in b && eq(a[key], b[key], depth - 1, aStack, bStack))) {
                 return false
             }
         }

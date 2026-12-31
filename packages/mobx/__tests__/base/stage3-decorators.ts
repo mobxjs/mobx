@@ -880,6 +880,103 @@ test("#4248 toJS handles cycles through @observable accessor fields", () => {
     expect(isObservableObject(res.children[0])).toBe(false)
 })
 
+test("structural comparison includes @observable accessor fields", () => {
+    const sym = Symbol("sym")
+
+    class Todo {
+        @observable accessor title: string
+        @observable accessor tags: string[] = []
+        @observable accessor [sym] = 0
+        @computed get upper() {
+            return this.title.toUpperCase()
+        }
+        constructor(title: string) {
+            this.title = title
+        }
+    }
+
+    for (const compare of [mobx.compareStructural, mobx.compareShallow]) {
+        expect(compare(new Todo("a"), new Todo("b"))).toBe(false)
+    }
+    expect(mobx.compareStructural(new Todo("a"), new Todo("a"))).toBe(true)
+    expect(mobx.compareStructural([new Todo("a")], [new Todo("b")])).toBe(false)
+
+    const a = new Todo("a")
+    const b = new Todo("a")
+    // One side has read all of its fields, the other side none: the order of the keys differs
+    a[sym]
+    a.tags
+    a.upper
+    expect(mobx.compareStructural(a, b)).toBe(true)
+    b.tags.push("x")
+    expect(mobx.compareStructural(a, b)).toBe(false)
+    a.tags.push("x")
+    expect(mobx.compareStructural(a, b)).toBe(true)
+    b[sym] = 1
+    expect(mobx.compareStructural(a, b)).toBe(false)
+})
+
+test("structural comparison handles cycles through @observable accessor fields", () => {
+    class Node {
+        @observable accessor parent: Node | undefined = undefined
+        @observable accessor children: Node[] = []
+        @observable accessor name = "child"
+    }
+    const tree = () => {
+        const root = new Node()
+        const child = new Node()
+        child.parent = root
+        root.children.push(child)
+        return root
+    }
+
+    const a = tree()
+    const b = tree()
+    expect(mobx.compareStructural(a, b)).toBe(true)
+    b.children[0].name = "renamed"
+    expect(mobx.compareStructural(a, b)).toBe(false)
+})
+
+test("computedStruct and reaction notify about other objects with @observable accessor fields", () => {
+    class Todo {
+        @observable accessor done = false
+        @observable accessor title: string
+        constructor(title: string) {
+            this.title = title
+        }
+    }
+    class Store {
+        @observable accessor todos = [new Todo("a"), new Todo("b")]
+        @computedStruct get open() {
+            return this.todos.filter(todo => !todo.done)
+        }
+    }
+
+    const store = new Store()
+    const open: string[][] = []
+    const firstTitles: string[] = []
+    const disposers = [
+        autorun(() => open.push(store.open.map(todo => todo.title))),
+        mobx.reaction(
+            () => store.todos.find(todo => !todo.done)!,
+            todo => firstTitles.push(todo.title),
+            { equals: mobx.compareStructural, fireImmediately: true }
+        )
+    ]
+
+    runInAction(() => {
+        store.todos[0].done = true
+        store.todos.push(new Todo("c"))
+    })
+    disposers.forEach(dispose => dispose())
+
+    expect(open).toEqual([
+        ["a", "b"],
+        ["b", "c"]
+    ])
+    expect(firstTitles).toEqual(["a", "b"])
+})
+
 // Re-enable when late initialization is supported in TS
 test.skip("verify object assign (2022.3) (legacy/field decorator)", () => {
     class Todo {
