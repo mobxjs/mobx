@@ -870,6 +870,36 @@ describe("dehances", () => {
         expect(array.at(-1)).toEqual(dehanced.at(-1))
     })
 
+    test("at coerces the index like a native array", () => {
+        const indexes = [0, 2, 3, -3, -4, 1.9, -0.5, -1.5, NaN, Infinity, -Infinity, "1", null]
+        for (const index of indexes) {
+            expect(array.at(index)).toBe(dehanced.at(index))
+        }
+        expect(array.at()).toBe(dehanced.at())
+    })
+
+    test("at and slice dehance only the items they return", () => {
+        const calls = []
+        mobx._getAdministration(array).dehancer = thing => {
+            calls.push(thing.value)
+            return thing.value
+        }
+        const dehancedBy = read => {
+            calls.length = 0
+            read()
+            return calls.slice()
+        }
+
+        expect(dehancedBy(() => array.at(1))).toEqual([2])
+        expect(dehancedBy(() => array.at(-1))).toEqual([3])
+        expect(dehancedBy(() => array.at(3))).toEqual([])
+        expect(dehancedBy(() => array.at(-4))).toEqual([])
+        expect(dehancedBy(() => array.slice(0, 2))).toEqual([1, 2])
+        expect(dehancedBy(() => array.slice(-1))).toEqual([3])
+        expect(dehancedBy(() => array.slice(3))).toEqual([])
+        expect(dehancedBy(() => array.slice())).toEqual([1, 2, 3])
+    })
+
     test("flat/flatMap", () => {
         const nestedArray = [{ value: 1 }, [{ value: 2 }, [{ value: 3 }]]]
         const dehancedNestedArray = nestedArray.map(dehancer)
