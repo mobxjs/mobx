@@ -86,10 +86,7 @@ export function autorun(
         view(reaction)
     }
 
-    if (!opts?.signal?.aborted) {
-        reaction.schedule_()
-    }
-    return reaction.getDisposer_(opts?.signal)
+    return startReaction(reaction, opts)
 }
 
 export type IReactionOptions<T, FireImmediately extends boolean> = IAutorunOptions & {
@@ -181,8 +178,21 @@ export function reaction<T, FireImmediately extends boolean = false>(
         firstTime = false
     }
 
+    return startReaction(r, opts)
+}
+
+function startReaction(r: Reaction, opts: IAutorunOptions): IReactionDisposer {
     if (!opts?.signal?.aborted) {
-        r.schedule_()
+        try {
+            r.schedule_()
+        } catch (error) {
+            try {
+                r.dispose()
+            } catch {
+                // Preserve the setup error if an unobserved hook throws.
+            }
+            throw error
+        }
     }
     return r.getDisposer_(opts?.signal)
 }
