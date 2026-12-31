@@ -356,6 +356,81 @@ const a = makeAutoObservable({
     })
 })
 
+describe("TypeScript casts", () => {
+    test("casts on `this` and on the overrides", () => {
+        expectTransform(
+            code`
+class A {
+  constructor() { makeAutoObservable(this as any, { save: false } as const) }
+  async load() { await x() }
+  async save() { await x() }
+}
+class B {
+  constructor() { makeObservable(this!, { load: flow } satisfies Overrides) }
+  async load() { await x() }
+}`,
+            code`
+class A {
+  constructor() {
+    makeAutoObservable(this as any, {
+      save: false
+    } as const);
+  }
+  *load() {
+    yield x();
+  }
+  async save() {
+    await x();
+  }
+}
+class B {
+  constructor() {
+    makeObservable(this!, {
+      load: flow
+    } satisfies Overrides);
+  }
+  *load() {
+    yield x();
+  }
+}`
+        )
+    })
+
+    test("casts on object literals", () => {
+        expectTransform(
+            code`
+const a = makeAutoObservable({ async load() { await x() } } satisfies Store)
+const b = makeObservable({ async load() { await x() } } as unknown as Store, { load: flow })`,
+            code`
+const a = makeAutoObservable({
+  *load() {
+    yield x();
+  }
+} satisfies Store);
+const b = makeObservable({
+  *load() {
+    yield x();
+  }
+} as unknown as Store, {
+  load: flow
+});`
+        )
+    })
+
+    test("overrides that are a variable behind a cast are still not analyzed", () => {
+        expectTransform(
+            code`
+const a = makeAutoObservable({ async load() { await x() } }, overrides as any)`,
+            code`
+const a = makeAutoObservable({
+  async load() {
+    await x();
+  }
+}, overrides as any);`
+        )
+    })
+})
+
 describe("options", () => {
     const store = code`
 class Store {
