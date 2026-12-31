@@ -537,6 +537,36 @@ test("compareStructural follows cycles through collections", () => {
     expect(mobx.compareStructural(a, b)).toBe(false)
 })
 
+test.each([
+    ["set", () => new Set(), "add"],
+    ["observable set", () => mobx.observable.set(), "add"],
+    ["observable array", () => mobx.observable.array(), "push"]
+])("reaction skips equal cyclic %s values", (_, create, append) => {
+    function cycle(label) {
+        const value = create()
+        value[append](value)
+        value[append](label)
+        return value
+    }
+
+    const current = mobx.observable.box(cycle("a"), { deep: false })
+    const onError = jest.fn()
+    const seen = []
+    const dispose = mobx.reaction(
+        () => current.get(),
+        value => seen.push(value),
+        { equals: mobx.compareStructural, onError }
+    )
+
+    current.set(cycle("a"))
+    const changed = cycle("b")
+    current.set(changed)
+    dispose()
+    expect(onError).not.toHaveBeenCalled()
+    expect(seen).toHaveLength(1)
+    expect(seen[0]).toBe(changed)
+})
+
 test("compareShallow should require types to be equal", () => {
     const sh = mobx.compareShallow
     const obs = mobx.observable
