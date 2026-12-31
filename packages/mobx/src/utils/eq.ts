@@ -80,6 +80,11 @@ function eq(a: any, b: any, depth: number, aStack?: any[], bStack?: any[]) {
                 depth++
             }
             break
+        default:
+            // `Temporal` objects have no own keys to compare. `"" + a` throws for them.
+            if (className.startsWith("[object Temporal.") && `${a}` !== `${b}`) {
+                return false
+            }
     }
     // Unwrap any wrapped objects.
     a = unwrap(a)

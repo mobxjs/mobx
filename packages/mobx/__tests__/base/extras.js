@@ -496,6 +496,15 @@ test("deepEquals should yield correct results for complex objects #1118 - 1", ()
     expect(mobx.compareStructural(d2016jan1, d2016jan1_2)).toBe(true)
 })
 
+test("compareStructural compares Temporal objects by value", () => {
+    // Stands in for `Temporal.PlainDate`, which Node.js 24 does not have
+    const plainDate = iso =>
+        Object.create({ toString: () => iso, [Symbol.toStringTag]: "Temporal.PlainDate" })
+
+    expect(mobx.compareStructural(plainDate("2026-01-01"), plainDate("2026-01-01"))).toBe(true)
+    expect(mobx.compareStructural(plainDate("2026-01-01"), plainDate("2026-01-02"))).toBe(false)
+})
+
 test("deepEquals should yield correct results for complex objects #1118 - 2", () => {
     class A {
         x = 3
