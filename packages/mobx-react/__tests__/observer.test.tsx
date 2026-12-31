@@ -989,6 +989,32 @@ test("Class observer cleans up when componentWillUnmount is assigned on the inst
     expect(getObserverTree(o).observers).toBe(undefined)
 })
 
+test("Class observer cleans up when componentWillUnmount is a class field", () => {
+    const o = observable.box(0)
+    let unmounts = 0
+
+    const TestCmp = observer(
+        class TestCmp extends React.Component {
+            componentWillUnmount = () => {
+                unmounts++
+            }
+
+            render() {
+                return o.get()
+            }
+        }
+    )
+
+    const { container, unmount } = render(<TestCmp />)
+    expect(container).toHaveTextContent("0")
+    expect(getObserverTree(o).observers!.length).toBe(1)
+
+    unmount()
+
+    expect(unmounts).toBe(1)
+    expect(getObserverTree(o).observers).toBe(undefined)
+})
+
 test(`Observable prop workaround`, () => {
     configure({
         enforceActions: "observed"

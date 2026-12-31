@@ -95,6 +95,11 @@ export function makeClassComponentObserver(
     }
 
     prototype.render = function () {
+        const ownWillUnmount = Object.getOwnPropertyDescriptor(this, "componentWillUnmount")
+        if (ownWillUnmount?.configurable && !ownWillUnmount.get) {
+            // `componentWillUnmount = () => {}` hides the patched method of the prototype
+            patch(this, "componentWillUnmount", disposeReaction)
+        }
         Object.defineProperty(this, "render", {
             // There is no safe way to replace render, therefore it's forbidden.
             configurable: false,
@@ -158,7 +163,9 @@ export function makeClassComponentObserver(
     }
 
     // TODO@major Overly complicated "patch" is only needed to support the deprecated @disposeOnUnmount
-    patch(prototype, "componentWillUnmount", function () {
+    patch(prototype, "componentWillUnmount", disposeReaction)
+
+    function disposeReaction() {
         if (isUsingStaticRendering()) {
             return
         }
@@ -168,7 +175,7 @@ export function makeClassComponentObserver(
         admin.forceUpdate = null
         admin.mounted = false
         admin.reactionInvalidatedBeforeMount = false
-    })
+    }
 
     return componentClass
 }
