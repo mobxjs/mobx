@@ -81,9 +81,8 @@ function eq(a: any, b: any, depth: number, aStack?: any[], bStack?: any[]) {
             }
             break
         default:
-            // `Temporal`, `URL` and `URLSearchParams` objects have no own keys to compare.
-            // Not `"" + a`, because that throws for `Temporal` objects.
-            if (/ (Temporal\.|URL)/.test(className) && `${a}` !== `${b}`) {
+            // `Temporal` objects have no own keys to compare. `"" + a` throws for them.
+            if (className.startsWith("[object Temporal.") && `${a}` !== `${b}`) {
                 return false
             }
     }
