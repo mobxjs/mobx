@@ -724,7 +724,7 @@ function decideFunctionName(ctx: Context, candidate: Candidate): string | null {
 
 function collectSelfReferences(ctx: Context, candidate: Candidate, fnName: string): NodePath[] {
     const refs: NodePath[] = []
-    const { fn, binding, name } = candidate
+    const { fn, binding, name, site } = candidate
     if (binding && name === fnName) {
         for (const ref of binding.referencePaths) {
             if (ref.isDescendant(fn)) {
@@ -732,7 +732,14 @@ function collectSelfReferences(ctx: Context, candidate: Candidate, fnName: strin
             }
         }
     }
-    if (binding) {
+    // A default exported expression gets a binding with its own name, if that name is free
+    const scope = ctx.program.scope
+    if (
+        binding ||
+        (site.kind === "default-expression" &&
+            !scope.hasBinding(fnName) &&
+            !scope.hasGlobal(fnName))
+    ) {
         refs.push(...ownNameReferences(fn))
     }
     return refs
@@ -869,6 +876,13 @@ function wrapComponent(ctx: Context, candidate: Candidate): void {
                 stmt = stmt.parentPath
             }
             stmt.insertAfter(aliasDecl)
+        } else if (aliasDecl && site.kind === "default-expression") {
+            const declaration = site.exportDecl.node.declaration as t.Expression
+            site.exportDecl.replaceWithMultiple([
+                constDecl(name!, declaration),
+                aliasDecl,
+                t.exportDefaultDeclaration(t.identifier(name!))
+            ])
         }
     }
 

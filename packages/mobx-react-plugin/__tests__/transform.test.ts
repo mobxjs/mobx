@@ -404,6 +404,61 @@ const _Tree = Tree;
 export default Tree;`
         )
     })
+
+    test("recursive function expression as default export", () => {
+        expectTransform(
+            code`
+export default memo(function Tree({ node }) {
+    return <ul>{node.children.map(child => <Tree key={child.id} node={child} />)}</ul>
+})`,
+            code`
+import { observer } from "mobx-react-lite";
+const Tree = observer(function Tree({
+  node
+}) {
+  "use no memo";
+
+  return <ul>{node.children.map(child => <_Tree key={child.id} node={child} />)}</ul>;
+});
+const _Tree = Tree;
+export default Tree;`
+        )
+        expectTransform(
+            code`
+export default memo(function Tree({ node }) {
+    return <ul>{node.children.map(child => <Tree key={child.id} node={child} />)}</ul>
+}, areEqual)`,
+            code`
+import { observer } from "mobx-react-lite";
+const Tree = memo(observer(function Tree({
+  node
+}) {
+  "use no memo";
+
+  return <ul>{node.children.map(child => <_Tree key={child.id} node={child} />)}</ul>;
+}), areEqual);
+const _Tree = Tree;
+export default Tree;`
+        )
+    })
+
+    test("recursive default export whose name is taken in the module keeps its own reference", () => {
+        expectTransform(
+            code`
+const Tree = {}
+export default memo(function Tree({ node }) { return <Tree node={node} /> })`,
+            code`
+import { observer } from "mobx-react-lite";
+const Tree = {};
+export default observer(function Tree({
+  node
+}) {
+  "use no memo";
+
+  return <Tree node={node} />;
+});`
+        )
+    })
 })
 
 describe("self references of components that are already observed (mobxjs/mobx#3836)", () => {
