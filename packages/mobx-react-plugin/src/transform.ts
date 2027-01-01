@@ -933,28 +933,28 @@ function redirectObservedSelfReferences(
         if (selfRefs.length === 0) {
             return
         }
-        const observerCalls = binding.referencePaths.filter(ref => {
-            const parent = ref.parentPath
+        const observerArgs = binding.referencePaths.map(outermostCast).filter(arg => {
+            const parent = arg.parentPath
             return (
                 parent !== null &&
                 parent.isCallExpression() &&
-                parent.node.arguments[0] === ref.node &&
+                parent.node.arguments[0] === arg.node &&
                 getWrapperKind(ctx, parent.get("callee")) === "observer"
             )
         })
-        if (observerCalls.length !== 1) {
+        if (observerArgs.length !== 1) {
             return
         }
-        const call = observerCalls[0].parentPath as CallPath
-        const owner = call.parentPath
-        const variableName = moduleVariableName(ctx, call)
+        const observed = outermostCast(observerArgs[0].parentPath!) as NodePath<t.Expression>
+        const owner = observed.parentPath!
+        const variableName = moduleVariableName(ctx, observed)
         let observedName: string
         if (variableName !== null) {
             observedName = variableName
-        } else if (owner.isExportDefaultDeclaration() && owner.node.declaration === call.node) {
+        } else if (owner.isExportDefaultDeclaration() && owner.node.declaration === observed.node) {
             observedName = uniqueComponentName(ctx, `${name}Observer`)
             owner.replaceWithMultiple([
-                constDeclaration(t, observedName, call.node),
+                constDeclaration(t, observedName, observed.node),
                 t.exportDefaultDeclaration(t.identifier(observedName))
             ])
         } else {
@@ -1028,11 +1028,11 @@ function wrapForwardRefCallSites(ctx: Context, name: string): void {
     }
 }
 
-function moduleVariableName(ctx: Context, call: CallPath): string | null {
-    const declarator = call.parentPath
+function moduleVariableName(ctx: Context, init: NodePath): string | null {
+    const declarator = init.parentPath
     if (
-        declarator.isVariableDeclarator() &&
-        declarator.node.init === call.node &&
+        declarator?.isVariableDeclarator() &&
+        declarator.node.init === init.node &&
         ctx.t.isIdentifier(declarator.node.id) &&
         declarator.scope === ctx.program.scope
     ) {
