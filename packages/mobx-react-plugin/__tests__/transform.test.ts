@@ -523,6 +523,65 @@ const TodoItem = function TodoItem({
 export const ObservedTodoItem = observer(TodoItem);`
         )
     })
+
+    test("component observed by reference through a TypeScript cast", () => {
+        expectTransform(
+            code`
+import { observer } from "mobx-react-lite"
+function TodoItem({ item }) {
+    return <ul>{item.children.map(child => <TodoItem key={child.id} item={child} />)}</ul>
+}
+export default observer(TodoItem as React.FC<Props>)`,
+            code`
+import { observer } from "mobx-react-lite";
+function TodoItem({
+  item
+}) {
+  "use no memo";
+
+  return <ul>{item.children.map(child => <TodoItemObserver key={child.id} item={child} />)}</ul>;
+}
+const TodoItemObserver = observer(TodoItem as React.FC<Props>);
+export default TodoItemObserver;`
+        )
+        expectTransform(
+            code`
+import { observer } from "mobx-react-lite"
+function TodoItem({ item }) {
+    return <ul>{item.children.map(child => <TodoItem key={child.id} item={child} />)}</ul>
+}
+export default observer(TodoItem) as React.FC<Props>`,
+            code`
+import { observer } from "mobx-react-lite";
+function TodoItem({
+  item
+}) {
+  "use no memo";
+
+  return <ul>{item.children.map(child => <TodoItemObserver key={child.id} item={child} />)}</ul>;
+}
+const TodoItemObserver = observer(TodoItem) as React.FC<Props>;
+export default TodoItemObserver;`
+        )
+        expectTransform(
+            code`
+import { observer } from "mobx-react-lite"
+function TodoItem({ item }) {
+    return <ul>{item.children.map(child => <TodoItem key={child.id} item={child} />)}</ul>
+}
+export const ObservedTodoItem = observer(TodoItem) satisfies React.FC<Props>`,
+            code`
+import { observer } from "mobx-react-lite";
+function TodoItem({
+  item
+}) {
+  "use no memo";
+
+  return <ul>{item.children.map(child => <ObservedTodoItem key={child.id} item={child} />)}</ul>;
+}
+export const ObservedTodoItem = observer(TodoItem) satisfies React.FC<Props>;`
+        )
+    })
 })
 
 describe("components that are already observed", () => {
