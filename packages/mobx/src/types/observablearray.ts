@@ -105,6 +105,13 @@ const arrayTraps = {
         }
         return true
     },
+    // Used by the in operator
+    has(target, name): boolean {
+        if (typeof name === "string" && !isNaN(name as any)) {
+            target[$mobx].atom_.reportObserved()
+        }
+        return name in target
+    },
     // Used by Object.keys/values/entries, object spread and for...in
     ownKeys(target) {
         target[$mobx].atom_.reportObserved()
