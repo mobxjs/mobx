@@ -987,3 +987,31 @@ test.each([
 
     expect(seen).toEqual([[], ["a"], ["a", "b"], ["a"], []].map(read))
 })
+
+test("the in operator tracks the array for an index", () => {
+    const array = observable([])
+    const seen = []
+    const dispose = autorun(() => seen.push(1 in array))
+
+    array.push("a")
+    array.push("b")
+    array.pop()
+    array.clear()
+    dispose()
+    array.push("c", "d")
+
+    expect(seen).toEqual([false, false, true, false, false])
+})
+
+test("the in operator does not track the array for other properties", () => {
+    const array = observable([])
+    const seen = []
+    const dispose = autorun(() =>
+        seen.push(["length" in array, "map" in array, Symbol.iterator in array, "foo" in array])
+    )
+
+    array.push("a")
+    dispose()
+
+    expect(seen).toEqual([[true, true, true, false]])
+})
