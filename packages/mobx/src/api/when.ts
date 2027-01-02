@@ -61,18 +61,27 @@ function _when(predicate: () => boolean, effect: Lambda, opts: IWhenOptions): IR
         __DEV__ ? opts.name + "-effect" : "When-effect",
         effect as Function
     )
-    // eslint-disable-next-line
-    var disposer = autorun(r => {
-        // predicate should not change state
-        let cond = allowStateChanges(false, predicate)
-        if (cond) {
-            r.dispose()
-            if (timeoutHandle) {
-                clearTimeout(timeoutHandle)
+    let disposer: IReactionDisposer
+    try {
+        disposer = autorun(r => {
+            // predicate should not change state
+            let cond = allowStateChanges(false, predicate)
+            if (cond) {
+                r.dispose()
+                if (timeoutHandle) {
+                    clearTimeout(timeoutHandle)
+                }
+                effectAction()
             }
-            effectAction()
+        }, opts)
+    } catch (e) {
+        // predicate or onError threw during the initial run, so no disposer
+        // reaches the caller: there is nothing left to stop the timer
+        if (timeoutHandle) {
+            clearTimeout(timeoutHandle)
         }
-    }, opts)
+        throw e
+    }
     if (timeoutHandle) {
         const reaction = disposer[$mobx]
         if (reaction.isDisposed) {
