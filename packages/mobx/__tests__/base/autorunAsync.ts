@@ -363,6 +363,27 @@ test("whenWithTimeout should clear the timer when disposed early", () => {
     }
 })
 
+test("whenWithTimeout should clear the timer when the predicate throws", () => {
+    jest.useFakeTimers()
+    try {
+        const onError = (e: unknown) => {
+            throw e
+        }
+        expect(() =>
+            mobx.when(
+                () => {
+                    throw new Error("predicate")
+                },
+                () => {},
+                { timeout: 100, onError }
+            )
+        ).toThrow("predicate")
+        expect(jest.getTimerCount()).toBe(0)
+    } finally {
+        jest.useRealTimers()
+    }
+})
+
 test("whenWithTimeout should clear the timer when the effect throws", () => {
     jest.useFakeTimers()
     utils.supressConsole(() => {
